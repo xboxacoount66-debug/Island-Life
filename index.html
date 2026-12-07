@@ -163,6 +163,7 @@ svg{display:block}
 .sconf{position:absolute;inset:0;background:rgba(6,38,52,.55);display:grid;place-items:center;padding:16px;z-index:2}
 .sconf>div{background:#fff;border-radius:18px;padding:16px;width:min(100%,360px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
 .sconf .stack{display:flex;gap:8px;margin-top:12px}.sconf .btn{flex:1}
+.uid{display:block;word-break:break-all;background:#eef7f8;border:2px solid #cfe5e8;border-radius:10px;padding:9px;font:700 13px monospace;user-select:all;-webkit-user-select:all}
 .logrow{font-size:12px;padding:6px 0;border-bottom:1px solid #e3eff1;font-weight:700}
 .logrow b{color:var(--teal-d)}.logrow span{color:var(--ink2);font-weight:600}
 #eventBar{position:fixed;left:8px;top:calc(94px + var(--safe-t));z-index:4;display:flex;flex-direction:column;gap:4px;pointer-events:none}
@@ -1479,7 +1480,8 @@ function openMenu(){
     <button class="btn green" id="mResume">Resume</button>
     <button class="btn gold" id="mSave">Save now</button>
     <button class="btn" id="mUpd" style="background:linear-gradient(180deg,#4cc3d6,#12a4b5);box-shadow:0 3px 0 #0b7a8c">What's New</button>
-    ${STAFF_PROTOTYPE_ENABLED?`<button class="btn gray" id="mStaff">Staff Panel (prototype) &middot; ${session.role}</button>`:''}
+    <button class="btn gray" id="mAcct">Account</button>
+    ${isStaffRole()?`<button class="btn gray" id="mStaff">Staff Panel &middot; ${account.role}</button>`:''}
    </div>
    <div style="margin:12px 0 4px">
     <div class="set"><span>Sound effects</span><div class="sw ${S.settings.sound?'on':''}" data-set="sound"></div></div>
@@ -1500,6 +1502,7 @@ function openMenu(){
   $('mX').onclick=closeModal; $('mResume').onclick=closeModal;
   $('mSave').onclick=()=>{ save(true); };
   $('mUpd').onclick=()=>openUpdatePanel(false);
+  $('mAcct').onclick=()=>{ closeModal(); setTimeout(openAccount,30); };
   if($('mStaff')) $('mStaff').onclick=()=>{ closeModal(); openStaff(); };
   $('mc').querySelectorAll('.sw').forEach(sw=>sw.onclick=()=>{
     const k=sw.dataset.set; S.settings[k]=!S.settings[k]; sw.classList.toggle('on',S.settings[k]); if(k==='low') resize(); save(false); if(k==='sound') sfx.tick();
@@ -1798,14 +1801,14 @@ $('btnQuest').addEventListener('click',()=>{ ensureAudio(); sfx.tick(); openQues
 /* =====================================================================
    11. VERSION + UPDATE NOTES  (edit these three values for each release)
    ===================================================================== */
-const GAME_VERSION  = '1.2.0';
-const UPDATE_TITLE  = 'ISLAND LIFE — MINI UPDATE 1.2';
+const GAME_VERSION  = '1.3.0';
+const UPDATE_TITLE  = 'ISLAND LIFE — UPDATE 1.3';
 const UPDATE_NOTES  = [
-  ['crown','Added the IslandKing owner identity.'],
-  ['shield','Added the new staff / moderator panel prototype.'],
-  ['star',"Added a What's New update panel."],
-  ['bolt','Improved the island event system foundation.'],
-  ['phone','Small interface and mobile usability improvements.']
+  ['shield','Automatic secure player ID. No email or password.'],
+  ['crown','New Account area with your ID and a Copy ID button.'],
+  ['star','Owner and moderator roles are verified by the backend, never by typing a name.'],
+  ['bolt','Global live events and announcements are ready once the backend is set up.'],
+  ['phone','Offline play and your saved island are unchanged.']
 ];
 const UPDATE_SEEN_KEY = 'islandlife.updateSeen.v1';   // separate from the island save
 let sessionSeenVersion = null, updatePanelPending = false;
@@ -1821,12 +1824,12 @@ const UICON = {
 const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function openUpdatePanel(auto){
   modalDismissible=true;
-  const ann = staffData.announcements.slice(-3).reverse();
+  const ann = liveAnn.slice(0,3);
   openModal(`<h2>${UPDATE_TITLE} <button class="x" id="uX" aria-label="Close">&times;</button></h2>
     <span class="upd-ver">Version ${esc(GAME_VERSION)}</span>
     <ul class="upd">${UPDATE_NOTES.map(n=>`<li><i>${UICON[n[0]]||''}</i><span>${esc(n[1])}</span></li>`).join('')}</ul>
-    ${ann.length?`<h3 style="margin:6px 0">Announcements <small style="color:var(--ink2)">(local to this device)</small></h3>`+ann.map(a=>`<div class="logrow">${esc(a.text)}<br><span>${esc(a.by)} &middot; ${fmtTime(a.t)}</span></div>`).join(''):''}
-    <p class="help" style="margin:10px 0">The staff panel and events are a local prototype: they only affect this device, not other players.</p>
+    ${ann.length?`<h3 style="margin:6px 0">Announcements </h3>`+ann.map(a=>`<div class="logrow">${esc(a.text)}<br><span>${esc(a.by)} &middot; ${fmtTime(a.t)}</span></div>`).join(''):''}
+    <p class="help" style="margin:10px 0">${account.status==='ready'?'Online features are connected.':'Online features (player ID, staff roles, global events, news) are NOT ACTIVE until the backend is set up. The game works fully offline.'}</p>
     <div class="stack"><button class="btn green" id="uOk">Let's Play!</button></div>`);
   if(auto) modalOnClose = ackUpdate;      // acknowledged only when the player dismisses it (button, X, Esc or backdrop)
   $('uX').onclick=closeModal; $('uOk').onclick=closeModal;
@@ -1854,9 +1857,10 @@ let weather = 'clear';             // clear | cloudy | rain  (runtime only)
 const coinRain = [];
 let flashA = 0;
 const eventIncomeMult = () => activeEvents.golden ? 1.25 : 1;
-function startEvent(id){
+function startEvent(id,dur,isGlobal){
   const d=EVENTS[id]; if(!d) return false;
-  activeEvents[id]={left:d.dur,total:d.dur,t:0,tick:0};
+  const L=dur>0?Math.min(dur,d.dur):d.dur;
+  activeEvents[id]={left:L,total:d.dur,t:d.dur-L,tick:0,global:!!isGlobal};
   toast(`Event started: ${d.name}!${id==='golden'?' (+25% income)':''}`,'big'); sfx.level(); renderEventBar(); return true;
 }
 function endEvent(id){ if(!activeEvents[id]) return false; delete activeEvents[id]; toast(`Event ended: ${EVENTS[id].name}`,''); renderEventBar(); return true; }
@@ -1878,7 +1882,7 @@ function updateEvents(dt){
 }
 let evBarHtml='';
 function renderEventBar(){
-  const h=Object.keys(activeEvents).map(id=>{ const e=activeEvents[id]; return `<div class="evchip" style="border-color:${EVENTS[id].col}">${esc(EVENTS[id].name)} &middot; ${Math.max(0,Math.ceil(e.left))}s${id==='golden'?' &middot; +25%':''}</div>`; }).join('');
+  const h=Object.keys(activeEvents).map(id=>{ const e=activeEvents[id]; return `<div class="evchip" style="border-color:${EVENTS[id].col}">${esc(EVENTS[id].name)} &middot; ${Math.max(0,Math.ceil(e.left))}s${e.global?' &middot; LIVE':''}${id==='golden'?' &middot; +25%':''}</div>`; }).join('');
   if(h!==evBarHtml){ evBarHtml=h; $('eventBar').innerHTML=h; }
 }
 function eventFade(ev){ return Math.min(1,ev.t/2,ev.left/2); }
@@ -1897,7 +1901,7 @@ function drawEventWorld(c,t){
     c.globalAlpha=f; for(let i=0;i<14;i++){ const a=t*1.6+i*1.7, x=Math.cos(i*2.3)*380+Math.sin(a)*10, y=CY-60-Math.abs(Math.sin(i*1.3))*210; c.fillStyle=`rgba(255,255,255,${.4+.5*Math.sin(a)})`; c.beginPath(); c.arc(x,y,2.6,0,7); c.fill(); }
     c.restore(); }
   const u=activeEvents.ufo;
-  if(u){ const p=u.t/EVENTS.ufo.dur, x=lerp(-760,760,p), y=CY-230+Math.sin(p*14)*26;
+  if(u){ const p=u.t/u.total, x=lerp(-760,760,p), y=CY-230+Math.sin(p*14)*26;
     c.save(); c.translate(x,y);
     if(p>.38&&p<.62){ const g=c.createLinearGradient(0,0,0,250); g.addColorStop(0,'rgba(255,245,160,.55)'); g.addColorStop(1,'rgba(255,245,160,0)'); c.fillStyle=g; c.beginPath(); c.moveTo(-14,8); c.lineTo(14,8); c.lineTo(60,250); c.lineTo(-60,250); c.closePath(); c.fill(); }
     c.fillStyle='rgba(0,40,60,.18)'; c.beginPath(); c.ellipse(0,270,40,10,0,0,7); c.fill();
@@ -1915,189 +1919,309 @@ function drawEventScreen(c,t){
 }
 
 /* =====================================================================
-   13. STAFF / MODERATOR PANEL  --  LOCAL PROTOTYPE, NOT SECURE
-   Everything below runs in the player's own browser. Roles, permissions,
-   logs, announcements and events are stored in localStorage on THIS device
-   only. Anyone can open DevTools and change them. See AdminBackend for the
-   places where real server calls must replace the local code.
-   Set STAFF_PROTOTYPE_ENABLED = false before a public release to hide it.
+   13. ACCOUNT + SECURE BACKEND  (Firebase Anonymous Auth + Firestore)
+   WHAT RUNS HERE vs WHAT IS ENFORCED ELSEWHERE
+   - This file only *asks*. Firebase verifies the signed-in session and the
+     Firestore Security Rules (file: firestore.rules, published in the Firebase
+     Console) decide who may read/write what. Hiding buttons here is cosmetic.
+   - Nothing in this file grants owner/moderator status. Roles are read from
+     the roles/{uid} document, which only the project owner can create
+     (manually, in the Firebase Console) and only the owner may manage.
+   - FIREBASE_CONFIG below is the PUBLIC web config (not a secret). It is empty
+     until you finish FIREBASE_SETUP.md. While empty, everything online is
+     NOT ACTIVE and the game simply plays offline as before.
+   - Never put Admin SDK / service-account keys anywhere in this repository.
    ===================================================================== */
-const STAFF_PROTOTYPE_ENABLED = true;
-const OWNER_NAME = 'IslandKing';                 // fixed owner identity (must be verified server-side in production)
-const STAFF_KEY  = 'islandlife.staff.v1';        // prototype staff data, separate from the island save
+const FIREBASE_CONFIG = { apiKey:'', authDomain:'', projectId:'', appId:'' };   // <- paste your public web config here
+const FB_SDK_VERSION  = '10.12.2';
+const BACKEND_ENABLED = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId);
+const OWNER_NAME = 'IslandKing';                 // display name only; NOT used for any authorization decision
 const ANN_SEEN_KEY = 'islandlife.annSeen.v1';
 const PERMS = {players:'View players',events:'Live events',world:'World controls',rewards:'Rewards',announce:'Announcements',logs:'View logs'};
 const DEFAULT_MOD_PERMS = ['players','events','logs'];
-const staffData = {mods:{},log:[],announcements:[]};   // mods keyed by lower-case username
-const session = {name:null,role:'PLAYER'};
-let staffOpen=false, staffTab='players', sconf=null, sMsg='';
-function loadStaff(){
+const UID_RE = /^[A-Za-z0-9]{20,40}$/;
+const account = {status:BACKEND_ENABLED?'loading':'off', uid:'', role:'PLAYER', perms:[], name:'', verified:false, error:''};
+let fbAuth=null, fbDb=null, touchTimer=0, liveAnn=[], globalKey='';
+let staffOpen=false, staffTab='players', sconf=null, sBusy=false, tabData={}, promoteUid='';
+
+// ---- helpers ----
+const loadScript = src => new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(Object.assign(new Error('load-failed'),{code:'load-failed'})); document.head.appendChild(s); });
+const withTimeout = (p,ms) => Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms))]);
+const isNetErr = e => { const c=(e&&e.code)||''; return ['timeout','load-failed','unavailable','auth/network-request-failed','deadline-exceeded'].includes(c) || navigator.onLine===false; };
+function friendlyError(e){
+  const c=(e&&e.code)||'', m=(e&&e.message)||'';
+  if(c==='permission-denied') return 'The server refused this (permission denied).';
+  if(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation') return 'Anonymous sign-in is not turned on in the Firebase project.';
+  if(c==='auth/unauthorized-domain') return 'This website address is not in Firebase "Authorized domains".';
+  if(c==='auth/invalid-api-key'||c==='auth/api-key-not-valid'||/api.?key/i.test(m)) return 'The Firebase config in index.html looks wrong.';
+  if(isNetErr(e)) return 'Cannot reach the online service. The game still works offline.';
+  return 'Unexpected online error'+(c?' ('+c+')':'')+'.';
+}
+function copyText(t){
+  const fb=()=>{ try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-999px;opacity:0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; } };
+  try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(()=>true,()=>fb()); }catch(e){}
+  return Promise.resolve(fb());
+}
+const shortUid = u => u.length>12 ? u.slice(0,6)+'…'+u.slice(-4) : u;
+const isOwner = () => account.verified && account.role==='OWNER';
+const isStaffRole = () => account.verified && (account.role==='OWNER'||account.role==='MODERATOR');
+function can(perm){ if(!account.verified) return false; if(account.role==='OWNER') return true; return account.role==='MODERATOR' && account.perms.includes(perm); }   // cosmetic pre-check only
+const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+
+// ---- sign-in (silent, anonymous) ----
+async function initBackend(){
+  if(!BACKEND_ENABLED){ account.status='off'; refreshAccountUI(); return; }
+  account.status='loading'; account.error=''; account.verified=false; refreshAccountUI();
   try{
-    const d=JSON.parse(localStorage.getItem(STAFF_KEY)||'null'); if(!d||typeof d!=='object') return;
-    if(d.mods&&typeof d.mods==='object') for(const k in d.mods){ const m=d.mods[k]; if(m&&typeof m.name==='string'&&validName(m.name)&&m.name.toLowerCase()!==OWNER_NAME.toLowerCase()) staffData.mods[m.name.toLowerCase()]={name:m.name,perms:(Array.isArray(m.perms)?m.perms:[]).filter(x=>PERMS[x])}; }
-    if(Array.isArray(d.log)) staffData.log=d.log.filter(l=>l&&typeof l.text==='string').slice(-200);
-    if(Array.isArray(d.announcements)) staffData.announcements=d.announcements.filter(a=>a&&typeof a.text==='string'&&typeof a.id==='number').slice(-20);
+    if(!window.firebase){ for(const f of ['app','auth','firestore']) await withTimeout(loadScript(`https://www.gstatic.com/firebasejs/${FB_SDK_VERSION}/firebase-${f}-compat.js`),15000); }
+    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    fbAuth=firebase.auth(); fbDb=firebase.firestore();
+    let user=await withTimeout(new Promise(res=>{ const un=fbAuth.onAuthStateChanged(u=>{ un(); res(u); }); }),15000);
+    if(!user){ const cred=await withTimeout(fbAuth.signInAnonymously(),15000); user=cred.user; }
+    if(!user||!user.uid) throw Object.assign(new Error('no user'),{code:'auth/no-user'});
+    account.uid=user.uid;
+  }catch(e){ account.status=isNetErr(e)?'offline':'error'; account.error=friendlyError(e); refreshAccountUI(); return; }
+  try{ await refreshRole(); account.status='ready'; account.error=''; }
+  catch(e){ account.role='PLAYER'; account.perms=[]; account.verified=false; account.status=isNetErr(e)?'offline':'error'; account.error=friendlyError(e); }
+  startListeners(); touchPlayer(); clearInterval(touchTimer); touchTimer=setInterval(touchPlayer,600000);
+  refreshAccountUI();
+}
+// Role comes ONLY from the roles/{uid} document that Firebase returned for the verified session.
+async function refreshRole(){
+  const snap=await withTimeout(fbDb.collection('roles').doc(account.uid).get(),15000);
+  let role='PLAYER', perms=[], name='';
+  if(snap.exists){
+    const d=snap.data()||{};
+    if(d.role==='owner'){ role='OWNER'; perms=Object.keys(PERMS); name=typeof d.name==='string'&&d.name?d.name.slice(0,24):OWNER_NAME; }
+    else if(d.role==='moderator'){ role='MODERATOR'; perms=(Array.isArray(d.perms)?d.perms:[]).filter(x=>PERMS[x]); name=typeof d.name==='string'?d.name.slice(0,24):''; }
+  }
+  account.role=role; account.perms=perms; account.name=name; account.verified=true;   // verified = the server answered for this session
+}
+let unsubs=[];
+function startListeners(){
+  unsubs.forEach(f=>{ try{ f(); }catch(e){} }); unsubs=[];
+  try{
+    unsubs.push(fbDb.collection('events').doc('current').onSnapshot(s=>applyGlobalEvent(s.exists?s.data():null),()=>{}));
+    unsubs.push(fbDb.collection('announcements').orderBy('at','desc').limit(5).onSnapshot(q=>{
+      liveAnn=q.docs.map(d=>{ const x=d.data()||{}, at=x.at&&x.at.toMillis?x.at.toMillis():Date.now(); return {id:d.id,text:String(x.text||''),by:String(x.name||'Staff'),t:at}; });
+      showAnnouncementBanner();
+    },()=>{}));
   }catch(e){}
 }
-function saveStaff(){ try{ localStorage.setItem(STAFF_KEY,JSON.stringify(staffData)); }catch(e){} }
-const validName = n => /^[A-Za-z0-9_]{3,16}$/.test(n);
-const isOwnerName = n => n.toLowerCase()===OWNER_NAME.toLowerCase();
-const roleOf = n => isOwnerName(n) ? 'OWNER' : (staffData.mods[n.toLowerCase()] ? 'MODERATOR' : 'PLAYER');
-const isOwner = () => session.role==='OWNER';
-function can(perm){ if(session.role==='OWNER') return true; if(session.role==='MODERATOR'){ const m=staffData.mods[session.name.toLowerCase()]; return !!(m&&m.perms.includes(perm)); } return false; }
-function logAction(text){ staffData.log.push({t:Date.now(),by:session.name||'?',role:session.role,text}); if(staffData.log.length>200) staffData.log.shift(); saveStaff(); }
+function touchPlayer(){
+  if(!fbDb||!account.uid) return;
+  try{ fbDb.collection('players').doc(account.uid).set({level:Math.min(999,Math.max(1,S.level|0)),lastSeen:TS(),v:GAME_VERSION}).catch(()=>{}); }catch(e){}
+}
+// ---- global event sync ----
+function applyGlobalEvent(d){
+  const ends=d&&d.endsAt&&d.endsAt.toMillis?d.endsAt.toMillis():0;
+  if(d&&d.active&&EVENTS[d.eventId]&&ends>Date.now()){
+    const key=d.eventId+':'+ends; if(key===globalKey) return; globalKey=key;
+    endGlobalEvents(true);
+    startEvent(d.eventId,Math.min(EVENTS[d.eventId].dur,(ends-Date.now())/1000),true);
+  } else if(globalKey){ globalKey=''; endGlobalEvents(false); }
+}
+function endGlobalEvents(quiet){ for(const id of Object.keys(activeEvents)) if(activeEvents[id].global){ if(quiet){ delete activeEvents[id]; } else endEvent(id); } renderEventBar(); }
 
-// Every admin action goes through perform(). In production this becomes a server call (see notes) and the
-// server, not the browser, decides whether the authenticated user may do it.
-const ACTION_PERM = {event_start:'events',event_end:'events',world_time:'world',world_weather:'world',world_freeze:'world',reward:'rewards',ann_create:'announce',ann_delete:'announce',mod_add:'OWNER',mod_remove:'OWNER',mod_perm:'OWNER'};
+// ---- Account modal ----
+function acctHTML(){
+  const a=account;
+  const stTxt={off:'NOT ACTIVE',loading:'Connecting…',offline:'Offline',error:'Problem',ready:'Connected'}[a.status];
+  let h=`<h2>Account <button class="x" id="acX" aria-label="Close">&times;</button></h2>
+   <div class="stat"><span>Online service</span><b>${stTxt}</b></div>`;
+  if(a.status==='off'){
+    h+=`<p class="help">Online features (player ID, staff roles, global events and news) are <b>NOT ACTIVE</b> because the Firebase backend has not been set up in this copy of the game. Your island plays and saves normally on this device.</p>`;
+  } else {
+    h+=`<div class="stat"><span>Your role</span><b>${a.verified?`<span class="role ${a.role}">${a.role}</span>`:'Not verified'}</b></div>`;
+    if(a.uid) h+=`<p class="help" style="margin:8px 0 4px"><b>Your unique player ID</b></p><code class="uid">${esc(a.uid)}</code>
+      <div class="stack" style="margin-top:8px"><button class="btn green" id="acCopy">Copy ID</button></div>`;
+    else if(a.status==='loading') h+=`<p class="help">Creating your anonymous player ID…</p>`;
+    if(a.error) h+=`<p class="help" style="color:#c0392b;margin-top:8px"><b>${esc(a.error)}</b></p>`;
+    if(a.status==='offline'||a.status==='error') h+=`<div class="stack" style="margin-top:8px"><button class="btn gold" id="acRetry">Try again</button></div>`;
+    if(isStaffRole()) h+=`<div class="stack" style="margin-top:8px"><button class="btn" id="acStaff">Open Staff Panel</button></div>`;
+    h+=`<p class="help" style="margin-top:12px">No email or password is needed. This ID is made automatically and is tied to this browser on this device. If you clear your browser data or switch device, you may get a new ID, and getting the old one back is not supported. Your island save is separate and always stays on this device.</p>`;
+  }
+  return h;
+}
+function openAccount(){ modalDismissible=true; openModal(`<div id="acctRoot"></div>`); refreshAccountUI(); }
+function refreshAccountUI(){
+  const r=$('acctRoot'); if(!r) return;
+  r.innerHTML=acctHTML();
+  const b=(id,fn)=>{ const e=$(id); if(e) e.onclick=fn; };
+  b('acX',closeModal); b('acRetry',()=>initBackend());
+  b('acStaff',()=>{ closeModal(); openStaff(); });
+  b('acCopy',()=>copyText(account.uid).then(ok=>toast(ok?'Player ID copied':'Could not copy. Press and hold the ID to select it.',ok?'ok':'err')));
+}
+
+// ---- Admin actions: client asks, Firestore Security Rules decide ----
+const ACTION_PERM = {event_start:'events',event_end:'events',event_preview:'events',world_time:'world',world_weather:'world',world_freeze:'world',reward:'rewards',ann_create:'announce',ann_delete:'announce',mod_add:'OWNER',mod_remove:'OWNER',mod_perm:'OWNER'};
 const AdminBackend = {
-  mode:'local-prototype',
-  // TODO(server): replace with real sign-in (e.g. OAuth/Firebase Auth/Supabase Auth); server returns the verified role.
-  login(name){ if(!validName(name)) return {ok:false,msg:'Use 3-16 letters, numbers or _'}; session.name = isOwnerName(name)?OWNER_NAME:name; session.role=roleOf(name); logAction('Signed in (local prototype)'); return {ok:true}; },
-  logout(){ logAction('Signed out'); session.name=null; session.role='PLAYER'; },
-  // TODO(server): POST /admin/action {action,payload}; server checks auth + role + permission, writes the audit log.
-  perform(action,p){
-    if(!session.name) return {ok:false,msg:'Not signed in'};
+  async perform(action,p){
+    if(account.status!=='ready'||!account.verified) return {ok:false,msg:'Not verified. Open Account and try again.'};
     const need=ACTION_PERM[action]; if(!need) return {ok:false,msg:'Unknown action'};
-    const allowed = need==='OWNER' ? isOwner() : can(need);
-    if(!allowed){ logAction(`DENIED ${action}`); return {ok:false,msg:'Permission denied'}; }
-    switch(action){
-      case 'event_start': if(!startEvent(p.id)) return {ok:false,msg:'Unknown event'}; logAction(`Started event: ${EVENTS[p.id].name}`); break;
-      case 'event_end': if(!endEvent(p.id)) return {ok:false,msg:'Event not active'}; logAction(`Ended event: ${EVENTS[p.id].name}`); break;
-      case 'world_time': { const v={dawn:.27,noon:.5,dusk:.74,night:.96}[p.v]; if(v==null) return {ok:false,msg:'Bad value'}; S.dayT=v; logAction(`Set time of day: ${p.v}`); break; }
-      case 'world_weather': if(!['clear','cloudy','rain'].includes(p.v)) return {ok:false,msg:'Bad value'}; weather=p.v; logAction(`Set weather: ${p.v}`); break;
-      case 'world_freeze': S.settings.cycle=!S.settings.cycle; save(false); logAction(S.settings.cycle?'Resumed day/night cycle':'Froze day/night cycle'); break;
-      case 'reward': {
-        if(p.kind==='coins'){ const n=p.n===500?500:2500; S.coins+=n; toast(`EVENT REWARD: +${fmt(n)} coins (staff prototype)`,'ok'); logAction(`Event reward: +${n} coins (this device)`); }
-        else if(p.kind==='rep'){ addRep(25); toast('EVENT REWARD: +25 reputation (staff prototype)','ok'); logAction('Event reward: +25 reputation (this device)'); }
-        else if(p.kind==='visitors'){ const n=Math.max(0,Math.min(10,maxVisitors()-tourists.length)); for(let i=0;i<n;i++) spawnTourist(); toast(`EVENT REWARD: ${n} bonus visitors arrive`,'ok'); logAction(`Event reward: ${n} bonus visitors (this device)`); }
-        else return {ok:false,msg:'Unknown reward'}; save(false); break; }
-      case 'ann_create': { const text=String(p.text||'').trim().slice(0,140); if(text.length<3) return {ok:false,msg:'Write at least 3 characters'};
-        staffData.announcements.push({id:Date.now(),text,by:session.name,t:Date.now()}); if(staffData.announcements.length>20) staffData.announcements.shift(); logAction('Published announcement (local only)'); showAnnouncementBanner(); break; }
-      case 'ann_delete': staffData.announcements=staffData.announcements.filter(a=>a.id!==p.id); logAction('Deleted announcement'); showAnnouncementBanner(); break;
-      case 'mod_add': { const n=String(p.name||'').trim(); if(!validName(n)) return {ok:false,msg:'Use 3-16 letters, numbers or _'}; if(isOwnerName(n)) return {ok:false,msg:'The owner is always the owner'}; if(staffData.mods[n.toLowerCase()]) return {ok:false,msg:'Already a moderator'};
-        staffData.mods[n.toLowerCase()]={name:n,perms:DEFAULT_MOD_PERMS.slice()}; logAction(`Added moderator ${n}`); break; }
-      case 'mod_remove': { const m=staffData.mods[String(p.name).toLowerCase()]; if(!m) return {ok:false,msg:'Not a moderator'}; delete staffData.mods[m.name.toLowerCase()]; logAction(`Removed moderator ${m.name}`); break; }
-      case 'mod_perm': { const m=staffData.mods[String(p.name).toLowerCase()]; if(!m||!PERMS[p.perm]) return {ok:false,msg:'Invalid'}; const i=m.perms.indexOf(p.perm); if(i>=0) m.perms.splice(i,1); else m.perms.push(p.perm); logAction(`${i>=0?'Revoked':'Granted'} "${PERMS[p.perm]}" ${i>=0?'from':'to'} ${m.name}`); break; }
-    }
-    saveStaff(); return {ok:true};
+    if(need==='OWNER' ? !isOwner() : !can(need)) return {ok:false,msg:'Permission denied'};   // cosmetic; the server re-checks
+    const logged=(detail,writes)=>{ const b=fbDb.batch(); b.set(fbDb.collection('adminLog').doc(),{uid:account.uid,name:account.name||'',role:account.role.toLowerCase(),action,detail:String(detail).slice(0,120),at:TS()}); writes(b); return b.commit(); };
+    try{
+      switch(action){
+        case 'event_start': { const d=EVENTS[p.id]; if(!d) return {ok:false,msg:'Unknown event'};
+          await logged(`Started global event: ${d.name}`,b=>b.set(fbDb.collection('events').doc('current'),{eventId:p.id,active:true,startedAt:TS(),endsAt:firebase.firestore.Timestamp.fromMillis(Date.now()+d.dur*1000),by:account.uid})); break; }
+        case 'event_end': { const cur=Object.keys(activeEvents).find(i=>activeEvents[i].global)||p.id; if(!EVENTS[cur]) return {ok:false,msg:'No global event'};
+          await logged(`Ended global event: ${EVENTS[cur].name}`,b=>b.set(fbDb.collection('events').doc('current'),{eventId:cur,active:false,startedAt:TS(),endsAt:firebase.firestore.Timestamp.fromMillis(Date.now()),by:account.uid})); break; }
+        case 'event_preview': if(!startEvent(p.id)) return {ok:false,msg:'Unknown event'}; break;   // local only, not logged
+        case 'world_time': { const v={dawn:.27,noon:.5,dusk:.74,night:.96}[p.v]; if(v==null) return {ok:false,msg:'Bad value'}; S.dayT=v; break; }
+        case 'world_weather': if(!['clear','cloudy','rain'].includes(p.v)) return {ok:false,msg:'Bad value'}; weather=p.v; break;
+        case 'world_freeze': S.settings.cycle=!S.settings.cycle; save(false); break;
+        case 'reward':
+          if(p.kind==='coins'){ const n=p.n===500?500:2500; S.coins+=n; toast(`EVENT REWARD: +${fmt(n)} coins (this device)`,'ok'); }
+          else if(p.kind==='rep'){ addRep(25); toast('EVENT REWARD: +25 reputation (this device)','ok'); }
+          else if(p.kind==='visitors'){ const n=Math.max(0,Math.min(10,maxVisitors()-tourists.length)); for(let i=0;i<n;i++) spawnTourist(); toast(`EVENT REWARD: ${n} bonus visitors arrive`,'ok'); }
+          else return {ok:false,msg:'Unknown reward'}; save(false); break;
+        case 'ann_create': { const text=String(p.text||'').trim().slice(0,140); if(text.length<3) return {ok:false,msg:'Write at least 3 characters'};
+          await logged('Published announcement',b=>b.set(fbDb.collection('announcements').doc(),{text,by:account.uid,name:account.name||'',at:TS()})); break; }
+        case 'ann_delete': { const id=String(p.id||''); if(!/^[A-Za-z0-9]{10,40}$/.test(id)) return {ok:false,msg:'Bad id'};
+          await logged('Deleted announcement',b=>b.delete(fbDb.collection('announcements').doc(id))); break; }
+        case 'mod_add': { const uid=String(p.uid||'').trim(); if(!UID_RE.test(uid)) return {ok:false,msg:'That is not a valid player ID'}; if(uid===account.uid) return {ok:false,msg:'That is your own ID'};
+          const name=String(p.name||'').trim().slice(0,24);
+          await logged(`Added moderator ${shortUid(uid)}`,b=>b.set(fbDb.collection('roles').doc(uid),{role:'moderator',perms:DEFAULT_MOD_PERMS.slice(),name,addedBy:account.uid,addedAt:TS()})); break; }
+        case 'mod_remove': { const uid=String(p.uid||''); if(!UID_RE.test(uid)) return {ok:false,msg:'Bad id'};
+          await logged(`Removed moderator ${shortUid(uid)}`,b=>b.delete(fbDb.collection('roles').doc(uid))); break; }
+        case 'mod_perm': { const uid=String(p.uid||''); if(!UID_RE.test(uid)||!PERMS[p.perm]) return {ok:false,msg:'Invalid'};
+          const m=((tabData.roles||{}).list||[]).find(x=>x.uid===uid); if(!m) return {ok:false,msg:'Reload the Staff tab first'};
+          const np=m.perms.includes(p.perm)?m.perms.filter(x=>x!==p.perm):m.perms.concat([p.perm]);
+          await logged(`Set permissions for ${shortUid(uid)}`,b=>b.update(fbDb.collection('roles').doc(uid),{perms:np})); break; }
+      }
+    }catch(e){ return {ok:false,msg:friendlyError(e)}; }
+    return {ok:true};
   }
 };
+
+// ---- Staff panel (only reachable when the backend verified the role) ----
 const STAFF_TABS = [['players','Players','players'],['events','Events','events'],['world','World','world'],['rewards','Rewards','rewards'],['announce','News','announce'],['staff','Staff','OWNER'],['logs','Logs','logs']];
 const tabAllowed = perm => perm==='OWNER' ? isOwner() : can(perm);
 function openStaff(){
-  if(!STAFF_PROTOTYPE_ENABLED) return;
-  staffOpen=true; sconf=null; sMsg=''; const f=STAFF_TABS.find(t=>tabAllowed(t[2])); staffTab=f?f[0]:'players';
-  $('staff').classList.remove('hidden'); renderStaff();
+  if(!isStaffRole()) return;
+  staffOpen=true; sconf=null; tabData={}; const f=STAFF_TABS.find(t=>tabAllowed(t[2])); staffTab=f?f[0]:'events';
+  $('staff').classList.remove('hidden'); renderStaff(); loadTab();
 }
 function closeStaff(){ staffOpen=false; sconf=null; $('staff').classList.add('hidden'); }
-function staffHead(){
-  return `<div class="sp-h"><h2>Island Staff Panel</h2><span class="role ${session.role}">${session.role}</span><button class="x" data-a="close" aria-label="Close staff panel">&times;</button></div>
-  <div class="proto">LOCAL PROTOTYPE &mdash; not secure. Roles and actions live in this browser only and affect only this device. Real owner/mod powers need a server.</div>`;
+async function loadTab(){
+  const t=staffTab; if(!fbDb||!['players','staff','logs','announce'].includes(t)) return;
+  tabData[t]={loading:true}; renderStaff();
+  try{
+    if(t==='players'){ const q=await withTimeout(fbDb.collection('players').orderBy('lastSeen','desc').limit(25).get(),15000);
+      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {uid:d.id,level:x.level|0,seen:x.lastSeen&&x.lastSeen.toMillis?x.lastSeen.toMillis():0,v:String(x.v||'')}; })}; }
+    else if(t==='staff'){ const q=await withTimeout(fbDb.collection('roles').get(),15000);
+      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {uid:d.id,role:x.role==='owner'?'owner':'moderator',name:String(x.name||''),perms:(Array.isArray(x.perms)?x.perms:[]).filter(k=>PERMS[k])}; })}; }
+    else if(t==='logs'){ const q=await withTimeout(fbDb.collection('adminLog').orderBy('at','desc').limit(50).get(),15000);
+      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {action:String(x.detail||x.action||''),name:String(x.name||''),uid:String(x.uid||''),role:String(x.role||''),t:x.at&&x.at.toMillis?x.at.toMillis():0}; })}; }
+    else if(t==='announce'){ tabData[t]={list:liveAnn}; }
+  }catch(e){ tabData[t]={error:friendlyError(e)}; }
+  if(staffOpen&&staffTab===t) renderStaff();
 }
 function renderStaff(){
-  let h=`<div class="sp">${staffHead()}`;
-  if(!session.name){
-    h+=`<div class="sp-b"><h3>Staff sign-in</h3><p class="help">Role right now: <b>PLAYER</b>. Enter your username. Only the owner (${OWNER_NAME}) and moderators added by the owner get staff tools.</p>
-      <input type="text" id="sUser" maxlength="16" placeholder="Username" autocomplete="off" autocapitalize="off"><div style="height:10px"></div>
-      <button class="btn green" style="width:100%;padding:11px" data-a="login">Sign in</button>${sMsg?`<p class="help" style="color:#c0392b;margin-top:8px">${esc(sMsg)}</p>`:''}</div></div>`;
-  } else if(session.role==='PLAYER'){
-    h+=`<div class="sp-b"><h3>Signed in as ${esc(session.name)}</h3><p class="help">Role: <b>PLAYER</b>. This username is not on the staff list, so staff controls are locked.</p><button class="btn gray" style="width:100%;padding:11px" data-a="logout">Sign out</button></div></div>`;
-  } else {
-    h+=`<div class="stabs">${STAFF_TABS.filter(t=>tabAllowed(t[2])).map(t=>`<button class="stab ${staffTab===t[0]?'on':''}" data-a="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
-      <div class="sp-b"><div class="srow" style="padding-top:0"><span>Signed in as <b>${esc(session.name)}</b></span><button class="btn gray sm" data-a="logout">Sign out</button></div>${staffBody()}</div>`;
-    if(sconf) h+=`<div class="sconf"><div><h3 style="margin:0 0 6px">Please confirm</h3><div class="help">${esc(sconf.text)}</div><div class="stack"><button class="btn gray" data-a="confno">Cancel</button><button class="btn" data-a="confok">Confirm</button></div></div></div>`;
-    h+='</div>';
-  }
-  $('staff').innerHTML=h;
-  const u=$('sUser'); if(u){ u.focus(); u.onkeydown=e=>{ if(e.key==='Enter') staffAct('login',{}); }; }
+  const tabs=STAFF_TABS.filter(t=>tabAllowed(t[2]));
+  let h=`<div class="sp"><div class="sp-h"><h2>Island Staff Panel</h2><span class="role ${account.role}">${account.role}</span><button class="x" data-a="close" aria-label="Close staff panel">&times;</button></div>
+   <div class="proto">Role verified by the backend. Events, News and Staff changes are saved online and logged. World and Rewards act on THIS device only and are not logged.</div>
+   <div class="stabs">${tabs.map(t=>`<button class="stab ${staffTab===t[0]?'on':''}" data-a="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
+   <div class="sp-b">${staffBody()}</div>`;
+  if(sconf) h+=`<div class="sconf"><div><h3 style="margin:0 0 6px">Please confirm</h3><div class="help">${esc(sconf.text)}</div><div class="stack"><button class="btn gray" data-a="confno">Cancel</button><button class="btn" data-a="confok">Confirm</button></div></div></div>`;
+  $('staff').innerHTML=h+'</div>';
 }
+function tabState(t){ const d=tabData[t]; if(!d||d.loading) return '<p class="help">Loading…</p>'; if(d.error) return `<p class="help" style="color:#c0392b"><b>${esc(d.error)}</b></p><button class="btn sm gold" data-a="reload">Try again</button>`; return ''; }
 function staffBody(){
   if(!tabAllowed((STAFF_TABS.find(t=>t[0]===staffTab)||[])[2])) return '<p class="help">You do not have permission for this section.</p>';
   const t=staffTab;
   if(t==='players'){
-    const st=S.stats;
-    return `<h3>Players</h3><div class="srow"><span>This device (you)<small>Level ${S.level} &middot; ${fmt(S.rep)} rep &middot; ${fmt(S.coins)} coins &middot; ${tourists.length} visitors &middot; ${Math.floor(st.playSec/60)} min played</small></span></div>
-      <p class="help" style="margin:10px 0">Warn, Kick and Ban need real player accounts and sessions on a server. This static game has none, so those controls are disabled.</p>
-      <div class="srow"><span>Warn player</span><button class="btn sm gray" disabled>Needs server</button></div>
-      <div class="srow"><span>Kick player</span><button class="btn sm gray" disabled>Needs server</button></div>
-      <div class="srow"><span>Ban player</span><button class="btn sm gray" disabled>Needs server</button></div>`;
+    const st=tabState(t); if(st) return `<h3>Players</h3>${st}`;
+    const l=tabData[t].list;
+    return `<h3>Players <small style="color:var(--ink2)">(latest ${l.length})</small></h3>`+(l.map(p=>`<div class="srow"><span>${esc(shortUid(p.uid))}<small>Level ${p.level} &middot; v${esc(p.v)} &middot; ${p.seen?fmtTime(p.seen):'?'}</small></span>${isOwner()?`<button class="btn sm gray" data-a="promote" data-uid="${esc(p.uid)}">Promote</button>`:''}</div>`).join('')||'<p class="help">No players have checked in yet.</p>')
+      +`<p class="help" style="margin-top:10px">Warn, Kick and Ban are not implemented.</p>`;
   }
   if(t==='events'){
-    return `<h3>Live events <small style="color:var(--ink2)">(this device only)</small></h3>`+Object.keys(EVENTS).map(id=>{ const d=EVENTS[id], on=activeEvents[id];
-      return `<div class="srow ${on?'ev-on':''}"><span>${d.name}${on?` &middot; <b style="color:#1c7a3d">ACTIVE ${Math.ceil(on.left)}s</b>`:''}<small>${d.desc} (${d.dur}s)</small></span>
-        <button class="btn sm ${on?'gray':'green'}" data-a="${on?'evend':'evstart'}" data-id="${id}">${on?'End':'Start'}</button></div>`; }).join('');
+    const g=Object.keys(activeEvents).find(i=>activeEvents[i].global);
+    return `<h3>Global live events</h3><p class="help">Start sends the event to every player who is online (each device may start up to a few seconds apart). Preview runs only on this device.</p>`+Object.keys(EVENTS).map(id=>{ const d=EVENTS[id], on=activeEvents[id]&&activeEvents[id].global;
+      return `<div class="srow ${on?'ev-on':''}"><span>${d.name}${on?` &middot; <b style="color:#1c7a3d">LIVE ${Math.ceil(activeEvents[id].left)}s</b>`:''}<small>${d.desc} (${d.dur}s)</small></span>
+        <span style="display:flex;gap:6px"><button class="btn sm gold" data-a="evprev" data-id="${id}">Preview</button><button class="btn sm ${on?'gray':'green'}" data-a="${on?'evend':'evstart'}" data-id="${id}">${on?'End':'Start'}</button></span></div>`; }).join('')
+      +(g?'':'');
   }
   if(t==='world'){
-    return `<h3>World controls</h3><div class="srow"><span>Time of day</span></div><div class="pchips" style="margin-bottom:8px">${['dawn','noon','dusk','night'].map(v=>`<button class="btn sm gold" data-a="wtime" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join(' ')}</div>
+    return `<h3>World controls <small style="color:var(--ink2)">(this device only)</small></h3><div class="srow"><span>Time of day</span></div><div class="pchips" style="margin-bottom:8px">${['dawn','noon','dusk','night'].map(v=>`<button class="btn sm gold" data-a="wtime" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join(' ')}</div>
       <div class="srow"><span>Weather <small>Now: ${weather}</small></span></div><div class="pchips" style="margin-bottom:8px">${['clear','cloudy','rain'].map(v=>`<button class="btn sm ${weather===v?'green':'gold'}" data-a="wweather" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join(' ')}</div>
       <div class="srow"><span>Day/night cycle<small>${S.settings.cycle?'Running':'Frozen'}</small></span><button class="btn sm gray" data-a="wfreeze">${S.settings.cycle?'Freeze':'Resume'}</button></div>`;
   }
   if(t==='rewards'){
-    return `<h3>Event rewards</h3><p class="help">Labeled EVENT REWARD. Applies to this device's island only.</p>
+    return `<h3>Rewards <small style="color:var(--ink2)">(this device only)</small></h3><p class="help">Gives items to your own island only. Rewarding other players needs a server function (not included).</p>
       <div class="srow"><span>+500 coins</span><button class="btn sm green" data-a="reward" data-kind="coins" data-n="500">Give</button></div>
       <div class="srow"><span>+2,500 coins</span><button class="btn sm green" data-a="reward" data-kind="coins" data-n="2500">Give</button></div>
       <div class="srow"><span>+25 reputation</span><button class="btn sm green" data-a="reward" data-kind="rep">Give</button></div>
       <div class="srow"><span>Visitor boost<small>Up to 10 bonus tourists</small></span><button class="btn sm green" data-a="reward" data-kind="visitors">Give</button></div>`;
   }
   if(t==='announce'){
-    return `<h3>Announcements</h3><p class="help">Shown as a banner on this device only. Other players will not see it until a server exists.</p>
-      <textarea id="sAnn" maxlength="140" placeholder="Write an announcement (max 140 characters)"></textarea><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="annpub">Publish (local)</button>
-      <div style="margin-top:10px">${staffData.announcements.slice().reverse().map(a=>`<div class="srow"><span>${esc(a.text)}<small>${esc(a.by)} &middot; ${fmtTime(a.t)}</small></span><button class="btn sm gray" data-a="anndel" data-id="${a.id}">Delete</button></div>`).join('')||'<p class="help">No announcements yet.</p>'}</div>`;
+    return `<h3>Announcements <small style="color:var(--ink2)">(all players)</small></h3>
+      <textarea id="sAnn" maxlength="140" placeholder="Write an announcement (max 140 characters)"></textarea><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="annpub">Publish</button>
+      <div style="margin-top:10px">${liveAnn.map(a=>`<div class="srow"><span>${esc(a.text)}<small>${esc(a.by)} &middot; ${fmtTime(a.t)}</small></span><button class="btn sm gray" data-a="anndel" data-id="${esc(a.id)}">Delete</button></div>`).join('')||'<p class="help">No announcements yet.</p>'}</div>`;
   }
   if(t==='staff'){
-    const mods=Object.values(staffData.mods);
+    const st=tabState(t); if(st) return `<h3>Staff management</h3>${st}`;
+    const l=tabData[t].list, mods=l.filter(x=>x.role==='moderator'), owners=l.filter(x=>x.role==='owner');
     return `<h3>Staff management <small style="color:var(--ink2)">(owner only)</small></h3>
-      <div class="srow"><span>${OWNER_NAME}<small>Owner &middot; fixed, cannot be changed or removed</small></span><span class="role OWNER">OWNER</span></div>
-      ${mods.map(m=>`<div style="padding:8px 0;border-bottom:1px solid #e3eff1"><div class="srow" style="border:0;padding:0"><span>${esc(m.name)}<small>Moderator</small></span><button class="btn sm gray" data-a="modrm" data-name="${esc(m.name)}">Remove</button></div>
-        <div class="pchips">${Object.keys(PERMS).map(k=>`<button class="pchip ${m.perms.includes(k)?'on':''}" data-a="modperm" data-name="${esc(m.name)}" data-perm="${k}">${PERMS[k]}</button>`).join('')}</div></div>`).join('')||'<p class="help">No moderators yet.</p>'}
-      <h3 style="margin-top:14px">Add moderator</h3><input type="text" id="sMod" maxlength="16" placeholder="Username (3-16 letters/numbers/_)" autocomplete="off" autocapitalize="off"><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="modadd">Add moderator</button>
-      <p class="help" style="margin-top:8px">New moderators get limited permissions (players, events, logs). Moderators can never manage staff.</p>`;
+      ${owners.map(o=>`<div class="srow"><span>${esc(o.name||OWNER_NAME)}<small>${esc(shortUid(o.uid))} &middot; owner, cannot be changed here</small></span><span class="role OWNER">OWNER</span></div>`).join('')}
+      ${mods.map(m=>`<div style="padding:8px 0;border-bottom:1px solid #e3eff1"><div class="srow" style="border:0;padding:0"><span>${esc(m.name||'Moderator')}<small>${esc(shortUid(m.uid))}</small></span><button class="btn sm gray" data-a="modrm" data-uid="${esc(m.uid)}">Remove</button></div>
+        <div class="pchips">${Object.keys(PERMS).map(k=>`<button class="pchip ${m.perms.includes(k)?'on':''}" data-a="modperm" data-uid="${esc(m.uid)}" data-perm="${k}">${PERMS[k]}</button>`).join('')}</div></div>`).join('')||'<p class="help">No moderators yet.</p>'}
+      <h3 style="margin-top:14px">Add moderator by player ID</h3><input type="text" id="sMod" maxlength="40" placeholder="Paste the player's ID" value="${esc(promoteUid)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:6px"></div>
+      <input type="text" id="sModName" maxlength="24" placeholder="Label (optional)" autocomplete="off"><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="modadd">Add moderator</button>
+      <p class="help" style="margin-top:8px">Players find their ID in Menu &rarr; Account &rarr; Copy ID. New moderators get players, events and logs only. Moderators can never manage staff.</p>`;
   }
   if(t==='logs'){
-    return `<h3>Admin logs</h3>`+(staffData.log.slice().reverse().slice(0,100).map(l=>`<div class="logrow"><b>${esc(l.text)}</b><br><span>${esc(l.by)} (${esc(l.role)}) &middot; ${fmtTime(l.t)}</span></div>`).join('')||'<p class="help">No actions logged yet.</p>');
+    const st=tabState(t); if(st) return `<h3>Admin logs</h3>${st}`;
+    return `<h3>Admin logs</h3>`+(tabData[t].list.map(l=>`<div class="logrow"><b>${esc(l.action)}</b><br><span>${esc(l.name||shortUid(l.uid))} (${esc(l.role)}) &middot; ${l.t?fmtTime(l.t):'just now'}</span></div>`).join('')||'<p class="help">No actions logged yet.</p>');
   }
   return '';
 }
-function staffRun(action,payload,okMsg){
-  const r=AdminBackend.perform(action,payload);
-  toast(r.ok?(okMsg||'Done'):r.msg, r.ok?'ok':'err'); renderStaff();
+async function staffRun(action,payload,okMsg){
+  if(sBusy) return; sBusy=true;
+  const r=await AdminBackend.perform(action,payload); sBusy=false;
+  toast(r.ok?(okMsg||'Done'):r.msg, r.ok?'ok':'err');
+  if(r.ok&&/^(mod_|ann_|event_start|event_end)/.test(action)){ if(action==='mod_add') promoteUid=''; setTimeout(()=>{ if(staffOpen) loadTab(); },400); }
+  renderStaff();
 }
 function staffAsk(text,fn){ sconf={text,fn}; renderStaff(); }
 function staffAct(a,d){
   switch(a){
     case 'close': closeStaff(); return;
-    case 'tab': staffTab=d.tab; renderStaff(); return;
-    case 'login': { const v=($('sUser')&&$('sUser').value||'').trim(); const r=AdminBackend.login(v); sMsg=r.ok?'':r.msg; if(r.ok){ const f=STAFF_TABS.find(t=>tabAllowed(t[2])); staffTab=f?f[0]:'players'; } renderStaff(); return; }
-    case 'logout': AdminBackend.logout(); renderStaff(); return;
+    case 'tab': staffTab=d.tab; renderStaff(); loadTab(); return;
+    case 'reload': loadTab(); return;
     case 'confno': sconf=null; renderStaff(); return;
     case 'confok': { const f=sconf&&sconf.fn; sconf=null; if(f) f(); else renderStaff(); return; }
-    case 'evstart': staffAsk(`Start "${EVENTS[d.id].name}" for ${EVENTS[d.id].dur}s? It affects only this device.`,()=>staffRun('event_start',{id:d.id},'Event started')); return;
-    case 'evend': staffAsk(`End "${EVENTS[d.id].name}" now?`,()=>staffRun('event_end',{id:d.id},'Event ended')); return;
-    case 'wtime': staffAsk(`Set time of day to ${d.v}?`,()=>staffRun('world_time',{v:d.v},'Time changed')); return;
+    case 'promote': promoteUid=d.uid; staffTab='staff'; renderStaff(); loadTab(); return;
+    case 'evstart': staffAsk(`Start "${EVENTS[d.id].name}" for ALL online players?`,()=>staffRun('event_start',{id:d.id},'Global event started')); return;
+    case 'evend': staffAsk(`End "${EVENTS[d.id].name}" for all players?`,()=>staffRun('event_end',{id:d.id},'Global event ended')); return;
+    case 'evprev': staffRun('event_preview',{id:d.id},'Preview started (this device)'); return;
+    case 'wtime': staffAsk(`Set time of day to ${d.v}? (this device only)`,()=>staffRun('world_time',{v:d.v},'Time changed')); return;
     case 'wweather': staffRun('world_weather',{v:d.v},'Weather changed'); return;
     case 'wfreeze': staffRun('world_freeze',{},'Day/night cycle toggled'); return;
-    case 'reward': staffAsk('Issue this EVENT REWARD to this device\'s island?',()=>staffRun('reward',{kind:d.kind,n:+d.n},'Reward issued')); return;
-    case 'annpub': { const t=($('sAnn')&&$('sAnn').value)||''; staffAsk('Publish this announcement (local to this device)?',()=>staffRun('ann_create',{text:t},'Announcement published')); return; }
-    case 'anndel': staffAsk('Delete this announcement?',()=>staffRun('ann_delete',{id:+d.id},'Deleted')); return;
-    case 'modadd': { const n=($('sMod')&&$('sMod').value||'').trim(); staffAsk(`Add "${n}" as a moderator?`,()=>staffRun('mod_add',{name:n},'Moderator added')); return; }
-    case 'modrm': staffAsk(`Remove moderator "${d.name}"?`,()=>staffRun('mod_remove',{name:d.name},'Moderator removed')); return;
-    case 'modperm': staffAsk(`Change "${PERMS[d.perm]}" permission for ${d.name}?`,()=>staffRun('mod_perm',{name:d.name,perm:d.perm},'Permission updated')); return;
+    case 'reward': staffAsk('Give this EVENT REWARD to this device\'s island only?',()=>staffRun('reward',{kind:d.kind,n:+d.n},'Reward given')); return;
+    case 'annpub': { const t=($('sAnn')&&$('sAnn').value)||''; staffAsk('Publish this announcement to all players?',()=>staffRun('ann_create',{text:t},'Announcement published')); return; }
+    case 'anndel': staffAsk('Delete this announcement for everyone?',()=>staffRun('ann_delete',{id:d.id},'Deleted')); return;
+    case 'modadd': { const u=($('sMod')&&$('sMod').value||'').trim(), n=($('sModName')&&$('sModName').value||'').trim(); promoteUid=u; staffAsk(`Make player ${shortUid(u)} a moderator?`,()=>staffRun('mod_add',{uid:u,name:n},'Moderator added')); return; }
+    case 'modrm': staffAsk(`Remove moderator ${shortUid(d.uid)}?`,()=>staffRun('mod_remove',{uid:d.uid},'Moderator removed')); return;
+    case 'modperm': staffAsk(`Change "${PERMS[d.perm]}" for ${shortUid(d.uid)}?`,()=>staffRun('mod_perm',{uid:d.uid,perm:d.perm},'Permission updated')); return;
   }
 }
 $('staff').addEventListener('click',e=>{
   if(e.target===$('staff')&&!sconf){ closeStaff(); return; }
   const t=e.target.closest('[data-a]'); if(!t||t.disabled) return; staffAct(t.dataset.a,t.dataset);
 });
-// ---- announcement banner (local) ----
-function annSeen(){ try{ return JSON.parse(localStorage.getItem(ANN_SEEN_KEY)||'[]'); }catch(e){ return []; } }
+// ---- announcement banner (announcements come from the backend) ----
+function annSeen(){ try{ return JSON.parse(localStorage.getItem(ANN_SEEN_KEY)||'[]').map(String); }catch(e){ return []; } }
 let annDismissed=[];
 function showAnnouncementBanner(){
-  const seen=annSeen().concat(annDismissed), a=staffData.announcements.slice().reverse().find(x=>!seen.includes(x.id)), b=$('annBanner');
+  const seen=annSeen().concat(annDismissed), a=liveAnn.find(x=>!seen.includes(x.id)), b=$('annBanner');
   if(!a){ b.classList.add('hidden'); return; }
   b.innerHTML=`${esc(a.text)}<button aria-label="Dismiss" id="annX">&times;</button>`; b.classList.remove('hidden');
   $('annX').onclick=()=>{ annDismissed.push(a.id); try{ localStorage.setItem(ANN_SEEN_KEY,JSON.stringify(annSeen().concat([a.id]).slice(-50))); }catch(e){} showAnnouncementBanner(); };
 }
+
 // ---- toolbar buttons ----
 $('btnMenu').addEventListener('click',()=>{ ensureAudio(); openMenu(); });
 $('btnSave').addEventListener('click',()=>{ ensureAudio(); save(true); sfx.tick(); });
@@ -2138,14 +2262,14 @@ function boot(){
   happy=happyTarget=computeHappiness(); dispCoins=S.coins;
   daySun=Math.sin((S.dayT-0.25)*Math.PI*2); nightAmt=clamp((0.15-daySun)/0.4,0,1);
   resize(); homeCam();
-  loadStaff(); maybeShowUpdate(); showAnnouncementBanner();
+  maybeShowUpdate(); showAnnouncementBanner(); initBackend();
   if(loaded){ const away=(Date.now()-S.lastSave)/1000; applyOffline(away,true); }
   else { toast('Welcome to Island Life! Tap Build to place your free Beach Hut.',''); }
   requestAnimationFrame(t=>{ lastT=t; frame(t); });
 }
 boot();
 // tiny debug hook for testing
-window.__island = {startEvent,endEvent,activeEvents,AdminBackend,session,staffData,openStaff,closeStaff,openUpdatePanel,GAME_VERSION,get weather(){return weather},secs,unlockSection:(i)=>unlockSection(i),claimQuest:(i)=>claimQuest(i),openQuests:()=>openQuests(),QUESTS,get S(){return S;},tourists,cam,startPlace,confirmPlace,get ghost(){return ghost;},setGhostFromTile,save,renderSheet,selectObj,update,N,land,DEFS};
+window.__island = {startEvent,endEvent,activeEvents,AdminBackend,account,initBackend,openAccount,applyGlobalEvent,liveAnn,openStaff,closeStaff,openUpdatePanel,GAME_VERSION,get weather(){return weather},secs,unlockSection:(i)=>unlockSection(i),claimQuest:(i)=>claimQuest(i),openQuests:()=>openQuests(),QUESTS,get S(){return S;},tourists,cam,startPlace,confirmPlace,get ghost(){return ghost;},setGhostFromTile,save,renderSheet,selectObj,update,N,land,DEFS};
 })();
 </script>
 </body>
