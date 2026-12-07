@@ -163,6 +163,7 @@ svg{display:block}
 .sconf{position:absolute;inset:0;background:rgba(6,38,52,.55);display:grid;place-items:center;padding:16px;z-index:2}
 .sconf>div{background:#fff;border-radius:18px;padding:16px;width:min(100%,360px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
 .sconf .stack{display:flex;gap:8px;margin-top:12px}.sconf .btn{flex:1}
+#acctRoot input{width:100%;box-sizing:border-box;padding:11px;border:2px solid #cfe5e8;border-radius:10px;font:inherit;font-size:16px}
 .uid{display:block;word-break:break-all;background:#eef7f8;border:2px solid #cfe5e8;border-radius:10px;padding:9px;font:700 13px monospace;user-select:all;-webkit-user-select:all}
 .logrow{font-size:12px;padding:6px 0;border-bottom:1px solid #e3eff1;font-weight:700}
 .logrow b{color:var(--teal-d)}.logrow span{color:var(--ink2);font-weight:600}
@@ -333,6 +334,7 @@ const newState = (settings) => ({
 });
 let storageWarned = false;
 function save(manual){
+  if(window.__skipSave) return;      // set while loading an island from the account, so it is not overwritten
   if(!S) return;
   try{
     S.lastSave = Date.now();
@@ -1801,13 +1803,13 @@ $('btnQuest').addEventListener('click',()=>{ ensureAudio(); sfx.tick(); openQues
 /* =====================================================================
    11. VERSION + UPDATE NOTES  (edit these three values for each release)
    ===================================================================== */
-const GAME_VERSION  = '1.3.0';
-const UPDATE_TITLE  = 'ISLAND LIFE — UPDATE 1.3';
+const GAME_VERSION  = '1.4.0';
+const UPDATE_TITLE  = 'ISLAND LIFE — UPDATE 1.4';
 const UPDATE_NOTES  = [
-  ['shield','Automatic secure player ID. No email or password.'],
-  ['crown','New Account area with your ID and a Copy ID button.'],
-  ['star','Owner and moderator roles are verified by the backend, never by typing a name.'],
-  ['bolt','Global live events and announcements are ready once the backend is set up.'],
+  ['shield','New Account area: create an account or log in with a username and password.'],
+  ['crown','Owner and moderator roles are checked by the server, never by typing a name.'],
+  ['star','Copy your island to your account as a backup. Nothing is overwritten automatically.'],
+  ['bolt','Global live events and announcements work once the account server is set up.'],
   ['phone','Offline play and your saved island are unchanged.']
 ];
 const UPDATE_SEEN_KEY = 'islandlife.updateSeen.v1';   // separate from the island save
@@ -1919,106 +1921,76 @@ function drawEventScreen(c,t){
 }
 
 /* =====================================================================
-   13. ACCOUNT + SECURE BACKEND  (Firebase Anonymous Auth + Firestore)
-   WHAT RUNS HERE vs WHAT IS ENFORCED ELSEWHERE
-   - This file only *asks*. Firebase verifies the signed-in session and the
-     Firestore Security Rules (file: firestore.rules, published in the Firebase
-     Console) decide who may read/write what. Hiding buttons here is cosmetic.
-   - Nothing in this file grants owner/moderator status. Roles are read from
-     the roles/{uid} document, which only the project owner can create
-     (manually, in the Firebase Console) and only the owner may manage.
-   - FIREBASE_CONFIG below is the PUBLIC web config (not a secret). It is empty
-     until you finish FIREBASE_SETUP.md. While empty, everything online is
-     NOT ACTIVE and the game simply plays offline as before.
-   - Never put Admin SDK / service-account keys anywhere in this repository.
+   13. ACCOUNTS + STAFF  (username/password via YOUR OWN backend)
+   WHAT RUNS HERE vs ON THE SERVER
+   - This file only *asks* the backend (backend/worker.js on Cloudflare).
+     Passwords are hashed and checked on the server; roles live in the server's
+     database. Hiding a button here is cosmetic: the server re-checks the session
+     and permission on every request.
+   - Nothing here grants owner/moderator status and there are no passwords,
+     hashes or secrets in this file. The owner password is a secret stored only
+     in Cloudflare (see backend/SETUP.md).
+   - BACKEND_URL is empty until you deploy the backend. While empty, accounts
+     and online features are NOT ACTIVE and the game plays offline as before.
    ===================================================================== */
-const FIREBASE_CONFIG = { apiKey:'', authDomain:'', projectId:'', appId:'' };   // <- paste your public web config here
-const FB_SDK_VERSION  = '10.12.2';
-const BACKEND_ENABLED = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.appId);
-const OWNER_NAME = 'IslandKing';                 // display name only; NOT used for any authorization decision
+const BACKEND_URL = '';      // <- paste your Worker address here, e.g. 'https://island-life.yourname.workers.dev'
+const BACKEND_ENABLED = /^https:\/\//.test(BACKEND_URL);
+const OWNER_NAME = 'IslandKing';                 // display only; the server decides who the owner is
 const ANN_SEEN_KEY = 'islandlife.annSeen.v1';
+const TOKEN_KEY = 'islandlife.token.v1';
+const SAVE_BACKUP_KEY = 'islandlife.save.backup.v1';
 const PERMS = {players:'View players',events:'Live events',world:'World controls',rewards:'Rewards',announce:'Announcements',logs:'View logs'};
-const DEFAULT_MOD_PERMS = ['players','events','logs'];
-const UID_RE = /^[A-Za-z0-9]{20,40}$/;
-const account = {status:BACKEND_ENABLED?'loading':'off', uid:'', role:'PLAYER', perms:[], name:'', verified:false, error:''};
-let fbAuth=null, fbDb=null, touchTimer=0, liveAnn=[], globalKey='';
-let staffOpen=false, staffTab='players', sconf=null, sBusy=false, tabData={}, promoteUid='';
+const account = {status:BACKEND_ENABLED?'loading':'off', loggedIn:false, uid:'', username:'', role:'PLAYER', perms:[], name:'', verified:false, error:'', busy:false};
+let token='', liveAnn=[], globalKey='', pollTimer=0, acctMode='login', acctUser='', confirmLoad=false;
+let staffOpen=false, staffTab='players', sconf=null, sBusy=false, tabData={}, promoteName='';
+try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(e){}
 
 // ---- helpers ----
-const loadScript = src => new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=()=>rej(Object.assign(new Error('load-failed'),{code:'load-failed'})); document.head.appendChild(s); });
-const withTimeout = (p,ms) => Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms))]);
-const isNetErr = e => { const c=(e&&e.code)||''; return ['timeout','load-failed','unavailable','auth/network-request-failed','deadline-exceeded'].includes(c) || navigator.onLine===false; };
-function friendlyError(e){
-  const c=(e&&e.code)||'', m=(e&&e.message)||'';
-  if(c==='permission-denied') return 'The server refused this (permission denied).';
-  if(c==='auth/operation-not-allowed'||c==='auth/admin-restricted-operation') return 'Anonymous sign-in is not turned on in the Firebase project.';
-  if(c==='auth/unauthorized-domain') return 'This website address is not in Firebase "Authorized domains".';
-  if(c==='auth/invalid-api-key'||c==='auth/api-key-not-valid'||/api.?key/i.test(m)) return 'The Firebase config in index.html looks wrong.';
-  if(isNetErr(e)) return 'Cannot reach the online service. The game still works offline.';
-  return 'Unexpected online error'+(c?' ('+c+')':'')+'.';
-}
+const isOwner = () => account.verified && account.role==='OWNER';
+const isStaffRole = () => account.verified && (account.role==='OWNER'||account.role==='MODERATOR');
+function can(perm){ if(!account.verified) return false; if(account.role==='OWNER') return true; return account.role==='MODERATOR' && account.perms.includes(perm); }   // cosmetic only
 function copyText(t){
   const fb=()=>{ try{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-999px;opacity:0'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); return ok; }catch(e){ return false; } };
   try{ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(()=>true,()=>fb()); }catch(e){}
   return Promise.resolve(fb());
 }
-const shortUid = u => u.length>12 ? u.slice(0,6)+'…'+u.slice(-4) : u;
-const isOwner = () => account.verified && account.role==='OWNER';
-const isStaffRole = () => account.verified && (account.role==='OWNER'||account.role==='MODERATOR');
-function can(perm){ if(!account.verified) return false; if(account.role==='OWNER') return true; return account.role==='MODERATOR' && account.perms.includes(perm); }   // cosmetic pre-check only
-const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+async function api(path,opt){
+  opt=opt||{}; const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),12000);
+  try{
+    const h={}; if(opt.body) h['Content-Type']='application/json'; if(token&&opt.auth!==false) h.Authorization='Bearer '+token;
+    const r=await fetch(BACKEND_URL.replace(/\/$/,'')+path,{method:opt.method||'GET',headers:h,body:opt.body?JSON.stringify(opt.body):undefined,signal:ctl.signal});
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok){ const e=new Error(j.error||('Server error ('+r.status+')')); e.status=r.status; throw e; }
+    return j;
+  }catch(e){ if(e.status) throw e; const n=new Error('Cannot reach the account server. The game still works offline.'); n.net=true; throw n; }
+  finally{ clearTimeout(to); }
+}
+function fillUser(u){ account.loggedIn=true; account.uid=u.id; account.username=u.username; account.name=u.username; account.role=u.role; account.perms=(u.perms||[]).filter(p=>PERMS[p]); account.verified=true; }
+function clearAuth(){ token=''; try{ localStorage.removeItem(TOKEN_KEY); }catch(e){} Object.assign(account,{loggedIn:false,uid:'',username:'',name:'',role:'PLAYER',perms:[],verified:false}); closeStaff(); }
+function setAuth(r){ token=r.token; try{ localStorage.setItem(TOKEN_KEY,token); }catch(e){} fillUser(r.user); }
 
-// ---- sign-in (silent, anonymous) ----
+// ---- connection / session ----
 async function initBackend(){
   if(!BACKEND_ENABLED){ account.status='off'; refreshAccountUI(); return; }
-  account.status='loading'; account.error=''; account.verified=false; refreshAccountUI();
+  account.status='loading'; account.error=''; refreshAccountUI();
   try{
-    if(!window.firebase){ for(const f of ['app','auth','firestore']) await withTimeout(loadScript(`https://www.gstatic.com/firebasejs/${FB_SDK_VERSION}/firebase-${f}-compat.js`),15000); }
-    if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-    fbAuth=firebase.auth(); fbDb=firebase.firestore();
-    let user=await withTimeout(new Promise(res=>{ const un=fbAuth.onAuthStateChanged(u=>{ un(); res(u); }); }),15000);
-    if(!user){ const cred=await withTimeout(fbAuth.signInAnonymously(),15000); user=cred.user; }
-    if(!user||!user.uid) throw Object.assign(new Error('no user'),{code:'auth/no-user'});
-    account.uid=user.uid;
-  }catch(e){ account.status=isNetErr(e)?'offline':'error'; account.error=friendlyError(e); refreshAccountUI(); return; }
-  try{ await refreshRole(); account.status='ready'; account.error=''; }
-  catch(e){ account.role='PLAYER'; account.perms=[]; account.verified=false; account.status=isNetErr(e)?'offline':'error'; account.error=friendlyError(e); }
-  startListeners(); touchPlayer(); clearInterval(touchTimer); touchTimer=setInterval(touchPlayer,600000);
+    if(token){ try{ fillUser((await api('/me')).user); }catch(e){ if(e.status===401){ clearAuth(); account.error='Your session ended. Please log in again.'; } else throw e; } }
+    await pollState(); account.status='ready';
+  }catch(e){ account.status=e.net?'offline':'error'; account.error=e.message; account.verified=false; }
+  clearInterval(pollTimer); pollTimer=setInterval(()=>{ if(document.visibilityState!=='hidden') pollState().catch(()=>{}); },60000);
   refreshAccountUI();
 }
-// Role comes ONLY from the roles/{uid} document that Firebase returned for the verified session.
-async function refreshRole(){
-  const snap=await withTimeout(fbDb.collection('roles').doc(account.uid).get(),15000);
-  let role='PLAYER', perms=[], name='';
-  if(snap.exists){
-    const d=snap.data()||{};
-    if(d.role==='owner'){ role='OWNER'; perms=Object.keys(PERMS); name=typeof d.name==='string'&&d.name?d.name.slice(0,24):OWNER_NAME; }
-    else if(d.role==='moderator'){ role='MODERATOR'; perms=(Array.isArray(d.perms)?d.perms:[]).filter(x=>PERMS[x]); name=typeof d.name==='string'?d.name.slice(0,24):''; }
-  }
-  account.role=role; account.perms=perms; account.name=name; account.verified=true;   // verified = the server answered for this session
+async function pollState(){
+  const r=await api('/state');
+  liveAnn=(r.announcements||[]).map(a=>({id:String(a.id),text:String(a.text),by:String(a.by||'Staff'),t:+a.at||Date.now()}));
+  showAnnouncementBanner(); applyGlobalEvent(r.event,r.now);
+  if(account.status==='offline'||account.status==='error'){ account.status='ready'; account.error=''; if(token&&!account.verified){ try{ fillUser((await api('/me')).user); }catch(e){} } refreshAccountUI(); }
 }
-let unsubs=[];
-function startListeners(){
-  unsubs.forEach(f=>{ try{ f(); }catch(e){} }); unsubs=[];
-  try{
-    unsubs.push(fbDb.collection('events').doc('current').onSnapshot(s=>applyGlobalEvent(s.exists?s.data():null),()=>{}));
-    unsubs.push(fbDb.collection('announcements').orderBy('at','desc').limit(5).onSnapshot(q=>{
-      liveAnn=q.docs.map(d=>{ const x=d.data()||{}, at=x.at&&x.at.toMillis?x.at.toMillis():Date.now(); return {id:d.id,text:String(x.text||''),by:String(x.name||'Staff'),t:at}; });
-      showAnnouncementBanner();
-    },()=>{}));
-  }catch(e){}
-}
-function touchPlayer(){
-  if(!fbDb||!account.uid) return;
-  try{ fbDb.collection('players').doc(account.uid).set({level:Math.min(999,Math.max(1,S.level|0)),lastSeen:TS(),v:GAME_VERSION}).catch(()=>{}); }catch(e){}
-}
-// ---- global event sync ----
-function applyGlobalEvent(d){
-  const ends=d&&d.endsAt&&d.endsAt.toMillis?d.endsAt.toMillis():0;
-  if(d&&d.active&&EVENTS[d.eventId]&&ends>Date.now()){
-    const key=d.eventId+':'+ends; if(key===globalKey) return; globalKey=key;
-    endGlobalEvents(true);
-    startEvent(d.eventId,Math.min(EVENTS[d.eventId].dur,(ends-Date.now())/1000),true);
+function applyGlobalEvent(ev,serverNow){
+  const left=ev&&ev.endsAt?(ev.endsAt-(serverNow||Date.now()))/1000:0;       // server clock, so device clocks do not matter
+  if(ev&&ev.active&&EVENTS[ev.id]&&left>0){
+    const key=ev.id+':'+ev.startedAt; if(key===globalKey) return; globalKey=key;
+    endGlobalEvents(true); startEvent(ev.id,Math.min(EVENTS[ev.id].dur,left),true);
   } else if(globalKey){ globalKey=''; endGlobalEvents(false); }
 }
 function endGlobalEvents(quiet){ for(const id of Object.keys(activeEvents)) if(activeEvents[id].global){ if(quiet){ delete activeEvents[id]; } else endEvent(id); } renderEventBar(); }
@@ -2027,20 +1999,26 @@ function endGlobalEvents(quiet){ for(const id of Object.keys(activeEvents)) if(a
 function acctHTML(){
   const a=account;
   const stTxt={off:'NOT ACTIVE',loading:'Connecting…',offline:'Offline',error:'Problem',ready:'Connected'}[a.status];
-  let h=`<h2>Account <button class="x" id="acX" aria-label="Close">&times;</button></h2>
-   <div class="stat"><span>Online service</span><b>${stTxt}</b></div>`;
-  if(a.status==='off'){
-    h+=`<p class="help">Online features (player ID, staff roles, global events and news) are <b>NOT ACTIVE</b> because the Firebase backend has not been set up in this copy of the game. Your island plays and saves normally on this device.</p>`;
-  } else {
-    h+=`<div class="stat"><span>Your role</span><b>${a.verified?`<span class="role ${a.role}">${a.role}</span>`:'Not verified'}</b></div>`;
-    if(a.uid) h+=`<p class="help" style="margin:8px 0 4px"><b>Your unique player ID</b></p><code class="uid">${esc(a.uid)}</code>
-      <div class="stack" style="margin-top:8px"><button class="btn green" id="acCopy">Copy ID</button></div>`;
-    else if(a.status==='loading') h+=`<p class="help">Creating your anonymous player ID…</p>`;
+  let h=`<h2>Account <button class="x" id="acX" aria-label="Close">&times;</button></h2><div class="stat"><span>Account server</span><b>${stTxt}</b></div>`;
+  if(a.status==='off') return h+`<p class="help">Accounts, staff roles, global events and news are <b>NOT ACTIVE</b> because the backend has not been deployed for this copy of the game. Your island plays and saves normally on this device. See backend/SETUP.md.</p>`;
+  if(a.status==='loading') return h+`<p class="help">Connecting…</p>`;
+  if(a.loggedIn&&a.verified){
+    h+=`<div class="stat"><span>Username</span><b>${esc(a.username)}</b></div><div class="stat"><span>Role</span><b><span class="role ${a.role}">${a.role}</span></b></div>
+      <p class="help" style="margin:8px 0 4px"><b>Account ID</b> (made automatically)</p><code class="uid">${esc(a.uid)}</code>
+      <div class="stack" style="margin:8px 0"><button class="btn gray" id="acCopy">Copy ID</button>${isStaffRole()?'<button class="btn" id="acStaff">Open Staff Panel</button>':''}</div>
+      <h3 style="margin:10px 0 4px">Island backup</h3><p class="help">Your island always saves on this device. You can also copy it to your account. Nothing is overwritten automatically.</p>
+      <div class="stack"><button class="btn green" id="acUp">Upload this island</button><button class="btn ${confirmLoad?'':'gray'}" id="acDown">${confirmLoad?'Tap again to replace this device\'s island':'Load island from account'}</button></div>`;
     if(a.error) h+=`<p class="help" style="color:#c0392b;margin-top:8px"><b>${esc(a.error)}</b></p>`;
-    if(a.status==='offline'||a.status==='error') h+=`<div class="stack" style="margin-top:8px"><button class="btn gold" id="acRetry">Try again</button></div>`;
-    if(isStaffRole()) h+=`<div class="stack" style="margin-top:8px"><button class="btn" id="acStaff">Open Staff Panel</button></div>`;
-    h+=`<p class="help" style="margin-top:12px">No email or password is needed. This ID is made automatically and is tied to this browser on this device. If you clear your browser data or switch device, you may get a new ID, and getting the old one back is not supported. Your island save is separate and always stays on this device.</p>`;
+    return h+`<div class="stack" style="margin-top:12px"><button class="btn gray" id="acOut">Log out</button></div>`;
   }
+  if(a.loggedIn) h+=`<p class="help">Signed in as <b>${esc(a.username)}</b>, but the server is not reachable so your role is not verified.</p><div class="stack"><button class="btn gold" id="acRetry">Try again</button></div>`;
+  else h+=`<div class="stabs" style="margin:6px 0"><button class="stab ${acctMode==='login'?'on':''}" id="acTL">Log in</button><button class="stab ${acctMode==='create'?'on':''}" id="acTC">Create account</button></div>
+    <input type="text" id="acU" maxlength="16" placeholder="Username" value="${esc(acctUser)}" autocomplete="username" autocapitalize="off" spellcheck="false"><div style="height:8px"></div>
+    <input type="password" id="acP" maxlength="72" placeholder="Password" autocomplete="${acctMode==='login'?'current-password':'new-password'}">
+    ${acctMode==='create'?'<div style="height:8px"></div><input type="password" id="acP2" maxlength="72" placeholder="Repeat password" autocomplete="new-password">':''}
+    <div style="height:10px"></div><button class="btn green" style="width:100%;padding:11px" id="acGo" ${a.busy?'disabled':''}>${a.busy?'Please wait…':(acctMode==='login'?'Log in':'Create account')}</button>
+    ${a.error?`<p class="help" style="color:#c0392b;margin-top:8px"><b>${esc(a.error)}</b></p>`:''}
+    <p class="help" style="margin-top:10px">${acctMode==='create'?'Username: 3-16 letters, numbers or _. Password: 8 or more characters.<br>':''}Passwords are checked on the server and never shown. <b>Password reset is not available</b>, so keep yours safe. You can keep playing without an account.</p>`;
   return h;
 }
 function openAccount(){ modalDismissible=true; openModal(`<div id="acctRoot"></div>`); refreshAccountUI(); }
@@ -2048,26 +2026,57 @@ function refreshAccountUI(){
   const r=$('acctRoot'); if(!r) return;
   r.innerHTML=acctHTML();
   const b=(id,fn)=>{ const e=$(id); if(e) e.onclick=fn; };
-  b('acX',closeModal); b('acRetry',()=>initBackend());
-  b('acStaff',()=>{ closeModal(); openStaff(); });
-  b('acCopy',()=>copyText(account.uid).then(ok=>toast(ok?'Player ID copied':'Could not copy. Press and hold the ID to select it.',ok?'ok':'err')));
+  b('acX',closeModal); b('acRetry',()=>initBackend()); b('acStaff',()=>{ closeModal(); openStaff(); });
+  b('acTL',()=>{ acctMode='login'; account.error=''; refreshAccountUI(); }); b('acTC',()=>{ acctMode='create'; account.error=''; refreshAccountUI(); });
+  b('acCopy',()=>copyText(account.uid).then(ok=>toast(ok?'Account ID copied':'Could not copy. Press and hold the ID to select it.',ok?'ok':'err')));
+  b('acGo',doAuth); b('acOut',doLogout); b('acUp',uploadSave); b('acDown',downloadSave);
+  const p=$('acP'); if(p) p.onkeydown=e=>{ if(e.key==='Enter') doAuth(); };
+  const p2=$('acP2'); if(p2) p2.onkeydown=e=>{ if(e.key==='Enter') doAuth(); };
+}
+async function doAuth(){
+  if(account.busy) return;
+  const u=($('acU')&&$('acU').value||'').trim(), p=($('acP')&&$('acP').value)||'', p2=$('acP2')?$('acP2').value:p; acctUser=u;
+  const err=m=>{ account.error=m; refreshAccountUI(); };
+  if(!/^[A-Za-z0-9_]{3,16}$/.test(u)) return err('Username must be 3-16 letters, numbers or _');
+  if(acctMode==='create'){ if(p.length<8) return err('Password must be at least 8 characters'); if(p!==p2) return err('The two passwords do not match'); }
+  else if(!p) return err('Enter your password');
+  account.busy=true; account.error=''; refreshAccountUI();
+  try{ const r=await api(acctMode==='login'?'/login':'/register',{method:'POST',body:{username:u,password:p},auth:false}); setAuth(r); account.busy=false; acctUser=''; toast(acctMode==='login'?`Welcome back, ${account.username}!`:`Account created. Welcome, ${account.username}!`,'ok'); try{ await pollState(); }catch(e){} }
+  catch(e){ account.busy=false; account.error=e.message; }
+  refreshAccountUI();
+}
+async function doLogout(){
+  try{ await api('/logout',{method:'POST'}); }catch(e){}
+  clearAuth(); account.error=''; toast('Logged out','ok'); refreshAccountUI();
+}
+async function uploadSave(){
+  try{ save(false); const raw=localStorage.getItem(SAVE_KEY); if(!raw) throw new Error('No local island to upload yet'); await api('/save',{method:'PUT',body:{data:raw}}); account.error=''; toast('Island uploaded to your account','ok'); }
+  catch(e){ account.error=e.message; if(e.status===401){ clearAuth(); } }
+  refreshAccountUI();
+}
+async function downloadSave(){
+  if(!confirmLoad){ confirmLoad=true; refreshAccountUI(); setTimeout(()=>{ confirmLoad=false; refreshAccountUI(); },6000); return; }
+  confirmLoad=false;
+  try{
+    const r=await api('/save'); if(!r.data){ account.error='No island saved on this account yet'; refreshAccountUI(); return; }
+    JSON.parse(r.data); const cur=localStorage.getItem(SAVE_KEY); if(cur) localStorage.setItem(SAVE_BACKUP_KEY,cur);   // old island kept as a backup copy
+    window.__skipSave=true; localStorage.setItem(SAVE_KEY,r.data); location.reload();
+  }catch(e){ account.error=e.message; refreshAccountUI(); }
 }
 
-// ---- Admin actions: client asks, Firestore Security Rules decide ----
+// ---- Admin actions: the client asks, the SERVER decides ----
 const ACTION_PERM = {event_start:'events',event_end:'events',event_preview:'events',world_time:'world',world_weather:'world',world_freeze:'world',reward:'rewards',ann_create:'announce',ann_delete:'announce',mod_add:'OWNER',mod_remove:'OWNER',mod_perm:'OWNER'};
 const AdminBackend = {
   async perform(action,p){
-    if(account.status!=='ready'||!account.verified) return {ok:false,msg:'Not verified. Open Account and try again.'};
+    if(!account.verified||account.status!=='ready') return {ok:false,msg:'Not verified. Open Account and try again.'};
     const need=ACTION_PERM[action]; if(!need) return {ok:false,msg:'Unknown action'};
     if(need==='OWNER' ? !isOwner() : !can(need)) return {ok:false,msg:'Permission denied'};   // cosmetic; the server re-checks
-    const logged=(detail,writes)=>{ const b=fbDb.batch(); b.set(fbDb.collection('adminLog').doc(),{uid:account.uid,name:account.name||'',role:account.role.toLowerCase(),action,detail:String(detail).slice(0,120),at:TS()}); writes(b); return b.commit(); };
+    const post=(path,body)=>api(path,{method:'POST',body});
     try{
       switch(action){
-        case 'event_start': { const d=EVENTS[p.id]; if(!d) return {ok:false,msg:'Unknown event'};
-          await logged(`Started global event: ${d.name}`,b=>b.set(fbDb.collection('events').doc('current'),{eventId:p.id,active:true,startedAt:TS(),endsAt:firebase.firestore.Timestamp.fromMillis(Date.now()+d.dur*1000),by:account.uid})); break; }
-        case 'event_end': { const cur=Object.keys(activeEvents).find(i=>activeEvents[i].global)||p.id; if(!EVENTS[cur]) return {ok:false,msg:'No global event'};
-          await logged(`Ended global event: ${EVENTS[cur].name}`,b=>b.set(fbDb.collection('events').doc('current'),{eventId:cur,active:false,startedAt:TS(),endsAt:firebase.firestore.Timestamp.fromMillis(Date.now()),by:account.uid})); break; }
-        case 'event_preview': if(!startEvent(p.id)) return {ok:false,msg:'Unknown event'}; break;   // local only, not logged
+        case 'event_start': await post('/admin/event',{action:'start',id:p.id}); await pollState(); break;
+        case 'event_end': await post('/admin/event',{action:'end'}); await pollState(); break;
+        case 'event_preview': if(!startEvent(p.id)) return {ok:false,msg:'Unknown event'}; break;   // this device only
         case 'world_time': { const v={dawn:.27,noon:.5,dusk:.74,night:.96}[p.v]; if(v==null) return {ok:false,msg:'Bad value'}; S.dayT=v; break; }
         case 'world_weather': if(!['clear','cloudy','rain'].includes(p.v)) return {ok:false,msg:'Bad value'}; weather=p.v; break;
         case 'world_freeze': S.settings.cycle=!S.settings.cycle; save(false); break;
@@ -2076,21 +2085,14 @@ const AdminBackend = {
           else if(p.kind==='rep'){ addRep(25); toast('EVENT REWARD: +25 reputation (this device)','ok'); }
           else if(p.kind==='visitors'){ const n=Math.max(0,Math.min(10,maxVisitors()-tourists.length)); for(let i=0;i<n;i++) spawnTourist(); toast(`EVENT REWARD: ${n} bonus visitors arrive`,'ok'); }
           else return {ok:false,msg:'Unknown reward'}; save(false); break;
-        case 'ann_create': { const text=String(p.text||'').trim().slice(0,140); if(text.length<3) return {ok:false,msg:'Write at least 3 characters'};
-          await logged('Published announcement',b=>b.set(fbDb.collection('announcements').doc(),{text,by:account.uid,name:account.name||'',at:TS()})); break; }
-        case 'ann_delete': { const id=String(p.id||''); if(!/^[A-Za-z0-9]{10,40}$/.test(id)) return {ok:false,msg:'Bad id'};
-          await logged('Deleted announcement',b=>b.delete(fbDb.collection('announcements').doc(id))); break; }
-        case 'mod_add': { const uid=String(p.uid||'').trim(); if(!UID_RE.test(uid)) return {ok:false,msg:'That is not a valid player ID'}; if(uid===account.uid) return {ok:false,msg:'That is your own ID'};
-          const name=String(p.name||'').trim().slice(0,24);
-          await logged(`Added moderator ${shortUid(uid)}`,b=>b.set(fbDb.collection('roles').doc(uid),{role:'moderator',perms:DEFAULT_MOD_PERMS.slice(),name,addedBy:account.uid,addedAt:TS()})); break; }
-        case 'mod_remove': { const uid=String(p.uid||''); if(!UID_RE.test(uid)) return {ok:false,msg:'Bad id'};
-          await logged(`Removed moderator ${shortUid(uid)}`,b=>b.delete(fbDb.collection('roles').doc(uid))); break; }
-        case 'mod_perm': { const uid=String(p.uid||''); if(!UID_RE.test(uid)||!PERMS[p.perm]) return {ok:false,msg:'Invalid'};
-          const m=((tabData.roles||{}).list||[]).find(x=>x.uid===uid); if(!m) return {ok:false,msg:'Reload the Staff tab first'};
-          const np=m.perms.includes(p.perm)?m.perms.filter(x=>x!==p.perm):m.perms.concat([p.perm]);
-          await logged(`Set permissions for ${shortUid(uid)}`,b=>b.update(fbDb.collection('roles').doc(uid),{perms:np})); break; }
+        case 'ann_create': { const text=String(p.text||'').trim(); if(text.length<3) return {ok:false,msg:'Write at least 3 characters'}; await post('/admin/announce',{text}); await pollState(); break; }
+        case 'ann_delete': await post('/admin/announce',{action:'delete',id:String(p.id)}); await pollState(); break;
+        case 'mod_add': await post('/admin/mod',{action:'add',username:String(p.username||'').trim()}); break;
+        case 'mod_remove': await post('/admin/mod',{action:'remove',username:String(p.username)}); break;
+        case 'mod_perm': { const m=((tabData.staff||{}).list||[]).find(x=>x.username===p.username); if(!m) return {ok:false,msg:'Reload the Staff tab first'};
+          const np=m.perms.includes(p.perm)?m.perms.filter(x=>x!==p.perm):m.perms.concat([p.perm]); await post('/admin/mod',{action:'perms',username:p.username,perms:np}); break; }
       }
-    }catch(e){ return {ok:false,msg:friendlyError(e)}; }
+    }catch(e){ if(e.status===401){ clearAuth(); refreshAccountUI(); } return {ok:false,msg:e.message}; }
     return {ok:true};
   }
 };
@@ -2105,23 +2107,20 @@ function openStaff(){
 }
 function closeStaff(){ staffOpen=false; sconf=null; $('staff').classList.add('hidden'); }
 async function loadTab(){
-  const t=staffTab; if(!fbDb||!['players','staff','logs','announce'].includes(t)) return;
+  const t=staffTab; if(!['players','staff','logs','announce'].includes(t)) return;
   tabData[t]={loading:true}; renderStaff();
   try{
-    if(t==='players'){ const q=await withTimeout(fbDb.collection('players').orderBy('lastSeen','desc').limit(25).get(),15000);
-      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {uid:d.id,level:x.level|0,seen:x.lastSeen&&x.lastSeen.toMillis?x.lastSeen.toMillis():0,v:String(x.v||'')}; })}; }
-    else if(t==='staff'){ const q=await withTimeout(fbDb.collection('roles').get(),15000);
-      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {uid:d.id,role:x.role==='owner'?'owner':'moderator',name:String(x.name||''),perms:(Array.isArray(x.perms)?x.perms:[]).filter(k=>PERMS[k])}; })}; }
-    else if(t==='logs'){ const q=await withTimeout(fbDb.collection('adminLog').orderBy('at','desc').limit(50).get(),15000);
-      tabData[t]={list:q.docs.map(d=>{ const x=d.data()||{}; return {action:String(x.detail||x.action||''),name:String(x.name||''),uid:String(x.uid||''),role:String(x.role||''),t:x.at&&x.at.toMillis?x.at.toMillis():0}; })}; }
+    if(t==='players'){ const r=await api('/admin/players'); tabData[t]={list:r.players}; }
+    else if(t==='staff'){ const r=await api('/admin/mods'); tabData[t]={list:r.staff}; }
+    else if(t==='logs'){ const r=await api('/admin/logs'); tabData[t]={list:r.logs}; }
     else if(t==='announce'){ tabData[t]={list:liveAnn}; }
-  }catch(e){ tabData[t]={error:friendlyError(e)}; }
+  }catch(e){ if(e.status===401){ clearAuth(); closeStaff(); refreshAccountUI(); return; } tabData[t]={error:e.message}; }
   if(staffOpen&&staffTab===t) renderStaff();
 }
 function renderStaff(){
   const tabs=STAFF_TABS.filter(t=>tabAllowed(t[2]));
   let h=`<div class="sp"><div class="sp-h"><h2>Island Staff Panel</h2><span class="role ${account.role}">${account.role}</span><button class="x" data-a="close" aria-label="Close staff panel">&times;</button></div>
-   <div class="proto">Role verified by the backend. Events, News and Staff changes are saved online and logged. World and Rewards act on THIS device only and are not logged.</div>
+   <div class="proto">Role verified by the server. Events, News and Staff changes go through the server and are logged. World and Rewards act on THIS device only and are not logged.</div>
    <div class="stabs">${tabs.map(t=>`<button class="stab ${staffTab===t[0]?'on':''}" data-a="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
    <div class="sp-b">${staffBody()}</div>`;
   if(sconf) h+=`<div class="sconf"><div><h3 style="margin:0 0 6px">Please confirm</h3><div class="help">${esc(sconf.text)}</div><div class="stack"><button class="btn gray" data-a="confno">Cancel</button><button class="btn" data-a="confok">Confirm</button></div></div></div>`;
@@ -2134,12 +2133,12 @@ function staffBody(){
   if(t==='players'){
     const st=tabState(t); if(st) return `<h3>Players</h3>${st}`;
     const l=tabData[t].list;
-    return `<h3>Players <small style="color:var(--ink2)">(latest ${l.length})</small></h3>`+(l.map(p=>`<div class="srow"><span>${esc(shortUid(p.uid))}<small>Level ${p.level} &middot; v${esc(p.v)} &middot; ${p.seen?fmtTime(p.seen):'?'}</small></span>${isOwner()?`<button class="btn sm gray" data-a="promote" data-uid="${esc(p.uid)}">Promote</button>`:''}</div>`).join('')||'<p class="help">No players have checked in yet.</p>')
+    return `<h3>Accounts <small style="color:var(--ink2)">(latest ${l.length})</small></h3>`+(l.map(p=>`<div class="srow"><span>${esc(p.username)} <small>${esc(p.role)} &middot; last seen ${fmtTime(p.seen)}</small></span>${isOwner()&&p.role==='PLAYER'?`<button class="btn sm gray" data-a="promote" data-name="${esc(p.username)}">Promote</button>`:''}</div>`).join('')||'<p class="help">No accounts yet.</p>')
       +`<p class="help" style="margin-top:10px">Warn, Kick and Ban are not implemented.</p>`;
   }
   if(t==='events'){
     const g=Object.keys(activeEvents).find(i=>activeEvents[i].global);
-    return `<h3>Global live events</h3><p class="help">Start sends the event to every player who is online (each device may start up to a few seconds apart). Preview runs only on this device.</p>`+Object.keys(EVENTS).map(id=>{ const d=EVENTS[id], on=activeEvents[id]&&activeEvents[id].global;
+    return `<h3>Global live events</h3><p class="help">Start sends the event to every player who has the game open (it can take up to a minute to arrive). Preview runs only on this device.</p>`+Object.keys(EVENTS).map(id=>{ const d=EVENTS[id], on=activeEvents[id]&&activeEvents[id].global;
       return `<div class="srow ${on?'ev-on':''}"><span>${d.name}${on?` &middot; <b style="color:#1c7a3d">LIVE ${Math.ceil(activeEvents[id].left)}s</b>`:''}<small>${d.desc} (${d.dur}s)</small></span>
         <span style="display:flex;gap:6px"><button class="btn sm gold" data-a="evprev" data-id="${id}">Preview</button><button class="btn sm ${on?'gray':'green'}" data-a="${on?'evend':'evstart'}" data-id="${id}">${on?'End':'Start'}</button></span></div>`; }).join('')
       +(g?'':'');
@@ -2165,16 +2164,15 @@ function staffBody(){
     const st=tabState(t); if(st) return `<h3>Staff management</h3>${st}`;
     const l=tabData[t].list, mods=l.filter(x=>x.role==='moderator'), owners=l.filter(x=>x.role==='owner');
     return `<h3>Staff management <small style="color:var(--ink2)">(owner only)</small></h3>
-      ${owners.map(o=>`<div class="srow"><span>${esc(o.name||OWNER_NAME)}<small>${esc(shortUid(o.uid))} &middot; owner, cannot be changed here</small></span><span class="role OWNER">OWNER</span></div>`).join('')}
-      ${mods.map(m=>`<div style="padding:8px 0;border-bottom:1px solid #e3eff1"><div class="srow" style="border:0;padding:0"><span>${esc(m.name||'Moderator')}<small>${esc(shortUid(m.uid))}</small></span><button class="btn sm gray" data-a="modrm" data-uid="${esc(m.uid)}">Remove</button></div>
-        <div class="pchips">${Object.keys(PERMS).map(k=>`<button class="pchip ${m.perms.includes(k)?'on':''}" data-a="modperm" data-uid="${esc(m.uid)}" data-perm="${k}">${PERMS[k]}</button>`).join('')}</div></div>`).join('')||'<p class="help">No moderators yet.</p>'}
-      <h3 style="margin-top:14px">Add moderator by player ID</h3><input type="text" id="sMod" maxlength="40" placeholder="Paste the player's ID" value="${esc(promoteUid)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:6px"></div>
-      <input type="text" id="sModName" maxlength="24" placeholder="Label (optional)" autocomplete="off"><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="modadd">Add moderator</button>
-      <p class="help" style="margin-top:8px">Players find their ID in Menu &rarr; Account &rarr; Copy ID. New moderators get players, events and logs only. Moderators can never manage staff.</p>`;
+      ${owners.map(o=>`<div class="srow"><span>${esc(o.username)}<small>Owner &middot; cannot be changed</small></span><span class="role OWNER">OWNER</span></div>`).join('')}
+      ${mods.map(m=>`<div style="padding:8px 0;border-bottom:1px solid #e3eff1"><div class="srow" style="border:0;padding:0"><span>${esc(m.username)}<small>Moderator</small></span><button class="btn sm gray" data-a="modrm" data-name="${esc(m.username)}">Remove</button></div>
+        <div class="pchips">${Object.keys(PERMS).map(k=>`<button class="pchip ${m.perms.includes(k)?'on':''}" data-a="modperm" data-name="${esc(m.username)}" data-perm="${k}">${PERMS[k]}</button>`).join('')}</div></div>`).join('')||'<p class="help">No moderators yet.</p>'}
+      <h3 style="margin-top:14px">Add moderator by username</h3><input type="text" id="sMod" maxlength="16" placeholder="Registered username" value="${esc(promoteName)}" autocomplete="off" autocapitalize="off" spellcheck="false"><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="modadd">Add moderator</button>
+      <p class="help" style="margin-top:8px">The player must already have an account. New moderators get players, events and logs only. Moderators can never manage staff.</p>`;
   }
   if(t==='logs'){
     const st=tabState(t); if(st) return `<h3>Admin logs</h3>${st}`;
-    return `<h3>Admin logs</h3>`+(tabData[t].list.map(l=>`<div class="logrow"><b>${esc(l.action)}</b><br><span>${esc(l.name||shortUid(l.uid))} (${esc(l.role)}) &middot; ${l.t?fmtTime(l.t):'just now'}</span></div>`).join('')||'<p class="help">No actions logged yet.</p>');
+    return `<h3>Admin logs</h3>`+(tabData[t].list.map(l=>`<div class="logrow"><b>${esc(l.detail)}</b><br><span>${esc(l.name)} (${esc(l.role)}) &middot; ${fmtTime(l.at)}</span></div>`).join('')||'<p class="help">No actions logged yet.</p>');
   }
   return '';
 }
@@ -2182,7 +2180,7 @@ async function staffRun(action,payload,okMsg){
   if(sBusy) return; sBusy=true;
   const r=await AdminBackend.perform(action,payload); sBusy=false;
   toast(r.ok?(okMsg||'Done'):r.msg, r.ok?'ok':'err');
-  if(r.ok&&/^(mod_|ann_|event_start|event_end)/.test(action)){ if(action==='mod_add') promoteUid=''; setTimeout(()=>{ if(staffOpen) loadTab(); },400); }
+  if(r.ok&&/^(mod_|ann_|event_start|event_end)/.test(action)){ if(action==='mod_add') promoteName=''; setTimeout(()=>{ if(staffOpen) loadTab(); },400); }
   renderStaff();
 }
 function staffAsk(text,fn){ sconf={text,fn}; renderStaff(); }
@@ -2193,7 +2191,7 @@ function staffAct(a,d){
     case 'reload': loadTab(); return;
     case 'confno': sconf=null; renderStaff(); return;
     case 'confok': { const f=sconf&&sconf.fn; sconf=null; if(f) f(); else renderStaff(); return; }
-    case 'promote': promoteUid=d.uid; staffTab='staff'; renderStaff(); loadTab(); return;
+    case 'promote': promoteName=d.name; staffTab='staff'; renderStaff(); loadTab(); return;
     case 'evstart': staffAsk(`Start "${EVENTS[d.id].name}" for ALL online players?`,()=>staffRun('event_start',{id:d.id},'Global event started')); return;
     case 'evend': staffAsk(`End "${EVENTS[d.id].name}" for all players?`,()=>staffRun('event_end',{id:d.id},'Global event ended')); return;
     case 'evprev': staffRun('event_preview',{id:d.id},'Preview started (this device)'); return;
@@ -2203,9 +2201,9 @@ function staffAct(a,d){
     case 'reward': staffAsk('Give this EVENT REWARD to this device\'s island only?',()=>staffRun('reward',{kind:d.kind,n:+d.n},'Reward given')); return;
     case 'annpub': { const t=($('sAnn')&&$('sAnn').value)||''; staffAsk('Publish this announcement to all players?',()=>staffRun('ann_create',{text:t},'Announcement published')); return; }
     case 'anndel': staffAsk('Delete this announcement for everyone?',()=>staffRun('ann_delete',{id:d.id},'Deleted')); return;
-    case 'modadd': { const u=($('sMod')&&$('sMod').value||'').trim(), n=($('sModName')&&$('sModName').value||'').trim(); promoteUid=u; staffAsk(`Make player ${shortUid(u)} a moderator?`,()=>staffRun('mod_add',{uid:u,name:n},'Moderator added')); return; }
-    case 'modrm': staffAsk(`Remove moderator ${shortUid(d.uid)}?`,()=>staffRun('mod_remove',{uid:d.uid},'Moderator removed')); return;
-    case 'modperm': staffAsk(`Change "${PERMS[d.perm]}" for ${shortUid(d.uid)}?`,()=>staffRun('mod_perm',{uid:d.uid,perm:d.perm},'Permission updated')); return;
+    case 'modadd': { const u=($('sMod')&&$('sMod').value||'').trim(); promoteName=u; staffAsk(`Make "${u}" a moderator?`,()=>staffRun('mod_add',{username:u},'Moderator added')); return; }
+    case 'modrm': staffAsk(`Remove moderator "${d.name}"?`,()=>staffRun('mod_remove',{username:d.name},'Moderator removed')); return;
+    case 'modperm': staffAsk(`Change "${PERMS[d.perm]}" for ${d.name}?`,()=>staffRun('mod_perm',{username:d.name,perm:d.perm},'Permission updated')); return;
   }
 }
 $('staff').addEventListener('click',e=>{
