@@ -1,0 +1,97 @@
+rules_version = '2';
+// ISLAND LIFE - Firestore Security Rules.
+// Paste into Firebase Console > Firestore Database > Rules, then Publish.
+// The owner document roles/<UID> with role "owner" can ONLY be created by hand in the
+// Console (the Console bypasses these rules). No client can create or change it.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function roleDoc(uid) { return get(/databases/$(database)/documents/roles/$(uid)); }
+    function hasRoleDoc() { return signedIn() && exists(/databases/$(database)/documents/roles/$(request.auth.uid)); }
+    function myRole() { return roleDoc(request.auth.uid).data; }
+    function isOwner() { return hasRoleDoc() && myRole().role == 'owner'; }
+    function isMod() { return hasRoleDoc() && myRole().role == 'moderator'; }
+    function isStaff() { return isOwner() || isMod(); }
+    function can(perm) {
+      return isOwner() || (isMod() && myRole().perms is list && perm in myRole().perms);
+    }
+    function validPerms(p) {
+      return p is list && p.size() <= 6 &&
+        p.hasOnly(['players','events','world','rewards','announce','logs']);
+    }
+
+    // Roles: only the owner manages moderators. Nobody can create/alter an owner doc.
+    match /roles/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isOwner());
+      allow list: if isOwner();
+      allow create: if isOwner()
+        && uid != request.auth.uid
+        && request.resource.data.keys().hasOnly(['role','perms','name','addedBy','addedAt'])
+        && request.resource.data.role == 'moderator'
+        && validPerms(request.resource.data.perms)
+        && request.resource.data.addedBy == request.auth.uid
+        && request.resource.data.addedAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24;
+      allow update: if isOwner()
+        && resource.data.role == 'moderator'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['perms'])
+        && validPerms(request.resource.data.perms);
+      allow delete: if isOwner() && resource.data.role == 'moderator';
+    }
+
+    // Players: each signed-in user may write ONLY their own basic record.
+    match /players/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || can('players'));
+      allow list: if can('players');
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['level','lastSeen','v'])
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1 && request.resource.data.level <= 999
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.v is string && request.resource.data.v.size() <= 12;
+      allow delete: if false;
+    }
+
+    // Global live event: everyone signed in reads, only staff with 'events' writes.
+    match /events/{docId} {
+      allow read: if signedIn();
+      allow create, update: if docId == 'current' && can('events')
+        && request.resource.data.keys().hasOnly(['eventId','active','startedAt','endsAt','by'])
+        && request.resource.data.eventId in ['coin_rain','rainbow','giants','ufo','golden','storm']
+        && request.resource.data.active is bool
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.endsAt is timestamp
+        && request.resource.data.endsAt <= request.time + duration.value(10, 'm');
+      allow delete: if false;
+    }
+
+    match /announcements/{id} {
+      allow read: if signedIn();
+      allow create: if can('announce')
+        && request.resource.data.keys().hasOnly(['text','by','name','at'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 3 && request.resource.data.text.size() <= 140
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.at == request.time;
+      allow delete: if can('announce');
+      allow update: if false;
+    }
+
+    // Audit log: staff append only; readable with 'logs'; never editable or deletable.
+    match /adminLog/{id} {
+      allow read: if can('logs');
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['uid','name','role','action','detail','at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == myRole().role
+        && request.resource.data.action is string && request.resource.data.action.size() <= 30
+        && request.resource.data.detail is string && request.resource.data.detail.size() <= 120
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
