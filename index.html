@@ -137,6 +137,43 @@ svg{display:block}
 .quest .qt{font-weight:900;font-size:14px;margin-bottom:6px}
 .quest .qr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:12px;font-weight:800;color:var(--ink2)}
 .small-note{font-size:12px;color:var(--ink2);font-weight:700;margin:2px 0 10px}
+
+#staff{position:fixed;inset:0;z-index:30;background:rgba(6,38,52,.6);backdrop-filter:blur(3px);display:grid;place-items:center;padding:10px}
+.sp{width:min(100%,560px);max-height:94vh;display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:0 12px 40px rgba(0,0,0,.45);overflow:hidden;animation:tin .2s ease;position:relative}
+.sp-h{display:flex;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(135deg,#12a4b5,#0b7a8c);color:#fff}
+.sp-h h2{margin:0;font-size:18px;flex:1}
+.role{padding:3px 10px;border-radius:10px;font-size:12px;font-weight:900;letter-spacing:.5px;background:#9ab6bd;color:#fff}
+.role.OWNER{background:linear-gradient(180deg,#ffd34d,#f0a500);color:#5a3a00}.role.MODERATOR{background:#3cc26b}
+.sp .x{background:rgba(255,255,255,.25);color:#fff}
+.proto{background:#fff3d6;color:#7a4b00;font-size:12px;font-weight:800;padding:7px 12px;line-height:1.35;border-bottom:2px solid #ffd98a}
+.stabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#eaf6f8;scrollbar-width:none}
+.stabs::-webkit-scrollbar{display:none}
+.stab{flex:none;padding:7px 12px;border-radius:12px;background:#fff;font-weight:900;font-size:13px;color:var(--ink2);border:2px solid #d7ecf0}
+.stab.on{background:linear-gradient(180deg,#ffd987,#ffb23d);color:var(--ink);border-color:#ffb23d}
+.sp-b{padding:12px 14px;overflow-y:auto;flex:1;font-size:14px}
+.sp-b h3{margin:4px 0 8px;font-size:15px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #e3eff1;font-weight:700}
+.srow small{display:block;color:var(--ink2);font-weight:600;font-size:12px}
+.sp input[type=text],.sp textarea{width:100%;padding:10px 12px;border-radius:12px;border:2px solid #cfe3e8;font:inherit;font-weight:700;color:var(--ink);user-select:text;-webkit-user-select:text;background:#f7fcfd}
+.sp textarea{min-height:70px;resize:vertical}
+.pchips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.pchip{padding:3px 9px;border-radius:9px;font-size:11px;font-weight:900;background:#e4eef0;color:#7d9ba3}
+.pchip.on{background:#d2f5de;color:#1c7a3d}
+.ev-on{border:2px solid #3cc26b;background:#effbf3;border-radius:12px;padding:6px 10px;margin-bottom:6px}
+.sconf{position:absolute;inset:0;background:rgba(6,38,52,.55);display:grid;place-items:center;padding:16px;z-index:2}
+.sconf>div{background:#fff;border-radius:18px;padding:16px;width:min(100%,360px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.sconf .stack{display:flex;gap:8px;margin-top:12px}.sconf .btn{flex:1}
+.logrow{font-size:12px;padding:6px 0;border-bottom:1px solid #e3eff1;font-weight:700}
+.logrow b{color:var(--teal-d)}.logrow span{color:var(--ink2);font-weight:600}
+#eventBar{position:fixed;left:8px;top:calc(94px + var(--safe-t));z-index:4;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.evchip{background:rgba(255,255,255,.93);border-radius:12px;padding:3px 10px 3px 8px;font-size:11px;font-weight:900;box-shadow:var(--shadow);display:flex;gap:6px;align-items:center;border:2px solid #ffc83d;animation:tin .25s ease}
+#annBanner{position:fixed;left:50%;transform:translateX(-50%);top:calc(94px + var(--safe-t));z-index:6;width:min(92vw,440px);background:linear-gradient(135deg,#12a4b5,#0b7a8c);color:#fff;border-radius:14px;padding:9px 38px 9px 12px;font-weight:800;font-size:13px;box-shadow:var(--shadow);line-height:1.35}
+#annBanner button{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.25);color:#fff;font-weight:900}
+.upd{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-direction:column;gap:8px}
+.upd li{display:flex;gap:10px;align-items:center;background:#f2fafb;border:2px solid #d7ecf0;border-radius:12px;padding:8px 10px;font-weight:800;font-size:14px;line-height:1.3}
+.upd li i{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#ffd34d,#f0a500);box-shadow:inset 0 0 0 2px #c98300}
+.upd li i svg{width:17px;height:17px}
+.upd-ver{display:inline-block;background:#d2f5de;color:#1c7a3d;font-weight:900;font-size:12px;padding:2px 10px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -159,6 +196,8 @@ svg{display:block}
   </div>
 </div>
 
+<div id="eventBar"></div>
+<div id="annBanner" class="hidden"></div>
 <div id="toasts"></div>
 
 <div id="zoomCtl">
@@ -180,6 +219,7 @@ svg{display:block}
   </div>
 </div>
 
+<div id="staff" class="hidden"></div>
 <div id="modal" class="hidden"><div class="mc" id="mc"></div></div>
 
 <script>
@@ -1065,7 +1105,7 @@ function render(t,dt){
         if(!low && o.type!=='flowers' && o.type!=='garden'){ ctx.fillStyle='rgba(20,60,70,.2)'; ctx.beginPath(); ctx.ellipse(cx+3,cy+2,13*o.w,5.5*o.w,0,0,7); ctx.fill(); }
         drawDeco(ctx,o.type,cx,cy,t,o.seed,nightAmt);
       }
-    } else if(it.tr){ drawTourist(ctx,wX(it.tr.px,it.tr.py),wY(it.tr.px,it.tr.py),t,it.tr); }
+    } else if(it.tr){ const gx=wX(it.tr.px,it.tr.py), gy=wY(it.tr.px,it.tr.py), gs=activeEvents.giants?1.7:1; if(gs===1) drawTourist(ctx,gx,gy,t,it.tr); else { ctx.save(); ctx.translate(gx,gy); ctx.scale(gs,gs); drawTourist(ctx,0,0,t,it.tr); ctx.restore(); } }
     else if(it.gh){ drawGhost(ctx,t); }
   }
   // selection highlight
@@ -1077,6 +1117,7 @@ function render(t,dt){
   }
   drawSectionTags(ctx,t);
   for(const tr of tourists) if(tr.th) drawBubble(ctx,wX(tr.px,tr.py),wY(tr.px,tr.py)-31,tr.th);
+  drawEventWorld(ctx,t);
   // floaters (+coins text)
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   for(const f of floaters){ const a=clamp(f.life/f.max*1.6,0,1); ctx.globalAlpha=a; ctx.font='900 15px "Trebuchet MS",sans-serif'; ctx.lineWidth=4; ctx.strokeStyle='rgba(120,70,0,.85)'; ctx.strokeText(f.text,f.x,f.y); ctx.fillStyle=f.color; ctx.fillText(f.text,f.x,f.y); }
@@ -1101,6 +1142,7 @@ function render(t,dt){
     ctx.restore();
     if(nightAmt>0.4){ ctx.fillStyle='#fff'; for(let i=0;i<40;i++){ const sx=(i*239.3)%W, sy=(i*131.7)%(H*.5); ctx.globalAlpha=(nightAmt-.35)*(.4+.5*Math.sin(t*2+i)); ctx.fillRect(sx,sy,2,2);} ctx.globalAlpha=1; }
   }
+  drawEventScreen(ctx,t);
   // flying coins + confetti (screen space)
   const tgt=coinTarget();
   for(const f of flyers){
@@ -1116,7 +1158,7 @@ function coinTarget(){
   if(timeNow-coinTargetCache.t>0.5){ const r=$('pCoins').getBoundingClientRect(); coinTargetCache={x:r.left+22,y:r.top+r.height/2,t:timeNow}; }
   return coinTargetCache;
 }
-function lightColor(){
+function baseLightColor(){
   const day=[255,255,255], dusk=[255,198,155], night=[96,110,185]; const s=daySun;
   if(s>0.3) return day; if(s>0) return mixc(dusk,day,s/0.3); if(s>-0.25) return mixc(night,dusk,(s+0.25)/0.25); return night;
 }
@@ -1267,6 +1309,7 @@ function updateTourist(tr,dt){
   if(Math.hypot(tx-tr.px,ty-tr.py) < Math.max(.13,tr.speed*dt*1.2)) tr.path.shift();
 }
 function earn(amount,wx,wy,o,fly){
+  amount = Math.max(1,Math.round(amount*eventIncomeMult()));
   S.coins += amount; S.stats.earned += amount; if(o) o.earned += amount;
   floaters.push({x:wx,y:wy,text:'+'+fmt(amount),color:'#ffe066',life:1.5,max:1.5,vy:-26});
   if(fly){ const sx=cam.x+wx*cam.z, sy=cam.y+wy*cam.z; flyers.push({x0:sx,y0:sy,t:0,dur:.75+Math.random()*.2,arc:(Math.random()-.5)*60}); }
@@ -1305,6 +1348,7 @@ function update(dt){
   hapT -= dt; if(hapT<=0){ hapT=.5; happyTarget=computeHappiness(); }
   happy += clamp(happyTarget-happy,-dt*6,dt*6);
   questT -= dt; if(questT<=0){ questT=.5; updateQuests(); }
+  updateEvents(dt);
 
   for(let i=floaters.length-1;i>=0;i--){ const f=floaters[i]; f.life-=dt; f.y+=f.vy*dt; if(f.life<=0) floaters.splice(i,1); }
   for(let i=flyers.length-1;i>=0;i--){ const f=flyers[i]; f.t+=dt; if(f.t>=f.dur){ flyers.splice(i,1); coinPulse(); } }
@@ -1313,17 +1357,21 @@ function update(dt){
   saveT += dt; if(saveT>=15){ saveT=0; save(false); }
 }
 function offlineRate(){ let r=0; for(const o of attractions()) r += incOf(o)/5; return r*(1+0.1*S.ups.training*0.5); }
+let deferredModal = null;
 function applyOffline(sec,showModal){
   sec = Math.min(sec, OFFLINE_CAP);
   if(sec<60) return;
   const gain = Math.floor(sec*offlineRate()*OFFLINE_EFF);
   if(gain<=0) return;
   S.coins += gain; S.stats.earned += gain;
-  if(showModal){
+  if(!showModal) return;
+  const show = () => {
     const m = Math.floor(sec/60);
+    modalDismissible=true;
     openModal(`<h2>Welcome back!</h2><p class="help">Your island kept earning while you were away (${m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'}, capped at 2 hours).</p><div class="big-num"><i class="coin"></i>+${fmt(gain)}</div><div class="stack"><button class="btn green" id="mOk">Collect</button></div>`);
     $('mOk').onclick=()=>{ closeModal(); sfx.coin(); };
-  }
+  };
+  if(updatePanelPending) deferredModal = show; else show();
 }
 
 /* ---------- 9. Input ---------- */
@@ -1360,6 +1408,7 @@ cv.addEventListener('pointerup',e=>endPtr(e,false));
 cv.addEventListener('pointercancel',e=>endPtr(e,true));
 cv.addEventListener('wheel',e=>{ e.preventDefault(); zoomAt(e.clientX,e.clientY,cam.z*Math.exp(-e.deltaY*0.0015)); },{passive:false});
 window.addEventListener('keydown',e=>{
+  if(staffOpen){ if(e.key==='Escape'){ if(sconf){ sconf=null; renderStaff(); } else closeStaff(); } return; }
   if(!$('modal').classList.contains('hidden')){ if(e.key==='Escape') closeModal(); return; }
   const k=e.key.toLowerCase(), st=40;
   if(k==='arrowleft'||k==='a'){cam.x+=st;clampCam();} else if(k==='arrowright'||k==='d'){cam.x-=st;clampCam();}
@@ -1412,10 +1461,10 @@ function toast(msg,kind){
   if(kind==='err') sfx.err();
 }
 // ---- modal ----
-function openModal(html){ questOpen=false; $('mc').innerHTML=html; $('modal').classList.remove('hidden'); paused=true; }
-function closeModal(){ questOpen=false; $('modal').classList.add('hidden'); $('mc').innerHTML=''; paused=false; }
+function openModal(html){ modalOnClose=null; questOpen=false; $('mc').innerHTML=html; $('modal').classList.remove('hidden'); paused=true; }
+function closeModal(){ questOpen=false; const hk=modalOnClose; modalOnClose=null; $('modal').classList.add('hidden'); $('mc').innerHTML=''; paused=false; if(hk) hk(); }
 $('modal').addEventListener('pointerdown',e=>{ if(e.target===$('modal') && modalDismissible) closeModal(); });
-let modalDismissible=true, paused=false;
+let modalDismissible=true, paused=false, modalOnClose=null;
 function confirmBox(title,text,okLabel,cb){
   modalDismissible=true;
   openModal(`<h2>${title}</h2><p class="help">${text}</p><div class="stack"><button class="btn" id="cOk">${okLabel}</button><button class="btn gray" id="cNo">Cancel</button></div>`);
@@ -1429,6 +1478,8 @@ function openMenu(){
    <div class="stack">
     <button class="btn green" id="mResume">Resume</button>
     <button class="btn gold" id="mSave">Save now</button>
+    <button class="btn" id="mUpd" style="background:linear-gradient(180deg,#4cc3d6,#12a4b5);box-shadow:0 3px 0 #0b7a8c">What's New</button>
+    ${STAFF_PROTOTYPE_ENABLED?`<button class="btn gray" id="mStaff">Staff Panel (prototype) &middot; ${session.role}</button>`:''}
    </div>
    <div style="margin:12px 0 4px">
     <div class="set"><span>Sound effects</span><div class="sw ${S.settings.sound?'on':''}" data-set="sound"></div></div>
@@ -1439,7 +1490,7 @@ function openMenu(){
    <div class="stat"><span>Total coins earned</span><b>${fmt(st.earned)}</b></div>
    <div class="stat"><span>Day / Play time</span><b>${S.day} / ${pm} min</b></div>
    <div class="stat"><span>Land sections owned</span><b>${S.sections.length}/${secs.filter(a=>a.tiles.length).length}</b></div>
-   <div class="stat"><span>Version</span><b>Island Life 1.1 - Island Expansion</b></div>
+   <div class="stat"><span>Version</span><b>${GAME_VERSION}</b></div>
    <details style="margin:10px 0"><summary style="font-weight:900;cursor:pointer">How to play</summary>
     <p class="help"><b>Build</b> places shops and hotels. Tap an empty tile (or drag the ghost) and press <b>Place</b>. <b>Rotate</b> turns long buildings.<br>
     <b>Tourists</b> arrive at the dock, check in at the Welcome Hut and spend coins at attractions. Variety, decor and cleanliness raise <b>happiness</b>, which boosts spending and reputation.<br>
@@ -1448,6 +1499,8 @@ function openMenu(){
    <div class="stack"><button class="btn gray" id="mReset">Reset island</button></div>`);
   $('mX').onclick=closeModal; $('mResume').onclick=closeModal;
   $('mSave').onclick=()=>{ save(true); };
+  $('mUpd').onclick=()=>openUpdatePanel(false);
+  if($('mStaff')) $('mStaff').onclick=()=>{ closeModal(); openStaff(); };
   $('mc').querySelectorAll('.sw').forEach(sw=>sw.onclick=()=>{
     const k=sw.dataset.set; S.settings[k]=!S.settings[k]; sw.classList.toggle('on',S.settings[k]); if(k==='low') resize(); save(false); if(k==='sound') sfx.tick();
   });
@@ -1742,6 +1795,309 @@ function claimQuest(id){
   updateQuests(); save(false); if(questOpen) openQuests();
 }
 $('btnQuest').addEventListener('click',()=>{ ensureAudio(); sfx.tick(); openQuests(); });
+/* =====================================================================
+   11. VERSION + UPDATE NOTES  (edit these three values for each release)
+   ===================================================================== */
+const GAME_VERSION  = '1.2.0';
+const UPDATE_TITLE  = 'ISLAND LIFE — MINI UPDATE 1.2';
+const UPDATE_NOTES  = [
+  ['crown','Added the IslandKing owner identity.'],
+  ['shield','Added the new staff / moderator panel prototype.'],
+  ['star',"Added a What's New update panel."],
+  ['bolt','Improved the island event system foundation.'],
+  ['phone','Small interface and mobile usability improvements.']
+];
+const UPDATE_SEEN_KEY = 'islandlife.updateSeen.v1';   // separate from the island save
+let sessionSeenVersion = null, updatePanelPending = false;
+function getSeenVersion(){ let v=sessionSeenVersion; try{ v = localStorage.getItem(UPDATE_SEEN_KEY) || v; }catch(e){} return v; }
+function setSeenVersion(v){ sessionSeenVersion=v; try{ localStorage.setItem(UPDATE_SEEN_KEY,v); }catch(e){} }
+const UICON = {
+  crown:'<svg viewBox="0 0 24 24"><path d="M3 18l-1-11 5 4 5-7 5 7 5-4-1 11z" fill="#fff"/></svg>',
+  shield:'<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5z" fill="#fff"/></svg>',
+  star:'<svg viewBox="0 0 24 24"><path d="M12 2l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17l-6.100 3.600 1.400-6.800L2.200 9.100l6.900-.8z" fill="#fff"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#fff"/></svg>',
+  phone:'<svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.500" fill="#fff"/><rect x="9" y="5" width="6" height="11" fill="#f0a500"/></svg>'
+};
+const esc = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function openUpdatePanel(auto){
+  modalDismissible=true;
+  const ann = staffData.announcements.slice(-3).reverse();
+  openModal(`<h2>${UPDATE_TITLE} <button class="x" id="uX" aria-label="Close">&times;</button></h2>
+    <span class="upd-ver">Version ${esc(GAME_VERSION)}</span>
+    <ul class="upd">${UPDATE_NOTES.map(n=>`<li><i>${UICON[n[0]]||''}</i><span>${esc(n[1])}</span></li>`).join('')}</ul>
+    ${ann.length?`<h3 style="margin:6px 0">Announcements <small style="color:var(--ink2)">(local to this device)</small></h3>`+ann.map(a=>`<div class="logrow">${esc(a.text)}<br><span>${esc(a.by)} &middot; ${fmtTime(a.t)}</span></div>`).join(''):''}
+    <p class="help" style="margin:10px 0">The staff panel and events are a local prototype: they only affect this device, not other players.</p>
+    <div class="stack"><button class="btn green" id="uOk">Let's Play!</button></div>`);
+  if(auto) modalOnClose = ackUpdate;      // acknowledged only when the player dismisses it (button, X, Esc or backdrop)
+  $('uX').onclick=closeModal; $('uOk').onclick=closeModal;
+}
+function ackUpdate(){
+  setSeenVersion(GAME_VERSION); updatePanelPending=false;
+  if(deferredModal){ const f=deferredModal; deferredModal=null; setTimeout(f,50); }
+}
+function maybeShowUpdate(){ if(getSeenVersion()!==GAME_VERSION){ updatePanelPending=true; openUpdatePanel(true); } }
+const fmtTime = t => { try{ return new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } };
+
+/* =====================================================================
+   12. LIVE EVENTS (local, this device only)
+   ===================================================================== */
+const EVENTS = {
+  coin_rain:{name:'Coin Rain',dur:60,desc:'Coins fall from the sky: a small coin bonus every second.',col:'#ffc83d'},
+  rainbow:  {name:'Rainbow Island',dur:90,desc:'A big rainbow and sparkles over the island.',col:'#ff6b8b'},
+  giants:   {name:'Giant Visitors',dur:90,desc:'Tourists grow to giant size.',col:'#a78bfa'},
+  ufo:      {name:'UFO Visit',dur:30,desc:'A harmless UFO flies over the island.',col:'#4ecdc4'},
+  golden:   {name:'Golden Hour',dur:120,desc:'Golden lighting and +25% income while it lasts.',col:'#ff9f43'},
+  storm:    {name:'Tropical Storm',dur:60,desc:'Rain, wind and lightning (visual only).',col:'#5dade2'}
+};
+const activeEvents = {};           // id -> {left,total,t,tick}
+let weather = 'clear';             // clear | cloudy | rain  (runtime only)
+const coinRain = [];
+let flashA = 0;
+const eventIncomeMult = () => activeEvents.golden ? 1.25 : 1;
+function startEvent(id){
+  const d=EVENTS[id]; if(!d) return false;
+  activeEvents[id]={left:d.dur,total:d.dur,t:0,tick:0};
+  toast(`Event started: ${d.name}!${id==='golden'?' (+25% income)':''}`,'big'); sfx.level(); renderEventBar(); return true;
+}
+function endEvent(id){ if(!activeEvents[id]) return false; delete activeEvents[id]; toast(`Event ended: ${EVENTS[id].name}`,''); renderEventBar(); return true; }
+let evBarT=0;
+function updateEvents(dt){
+  const ids=Object.keys(activeEvents);
+  for(const id of ids){
+    const ev=activeEvents[id]; ev.left-=dt; ev.t+=dt;
+    if(id==='coin_rain'){
+      ev.tick-=dt; if(ev.tick<=0){ ev.tick=1; const amt=10+S.level*5; S.coins+=amt; floaters.push({x:(Math.random()-.5)*300,y:CY-40+(Math.random()-.5)*120,text:'+'+amt,color:'#ffe066',life:1.4,max:1.4,vy:-26}); sfx.coin(); }
+      if(Math.random()<dt*18) coinRain.push({x:Math.random()*W,y:-12,vy:200+Math.random()*160,r:Math.random()*6,s:5+Math.random()*4});
+    }
+    if(id==='storm' && Math.random()<dt*.35) flashA=1;
+    if(ev.left<=0) endEvent(id);
+  }
+  for(let i=coinRain.length-1;i>=0;i--){ const c=coinRain[i]; c.y+=c.vy*dt; c.r+=dt*6; if(c.y>H+12) coinRain.splice(i,1); }
+  flashA=Math.max(0,flashA-dt*2.5);
+  evBarT-=dt; if(evBarT<=0){ evBarT=.5; renderEventBar(); }
+}
+let evBarHtml='';
+function renderEventBar(){
+  const h=Object.keys(activeEvents).map(id=>{ const e=activeEvents[id]; return `<div class="evchip" style="border-color:${EVENTS[id].col}">${esc(EVENTS[id].name)} &middot; ${Math.max(0,Math.ceil(e.left))}s${id==='golden'?' &middot; +25%':''}</div>`; }).join('');
+  if(h!==evBarHtml){ evBarHtml=h; $('eventBar').innerHTML=h; }
+}
+function eventFade(ev){ return Math.min(1,ev.t/2,ev.left/2); }
+function lightColor(){
+  let c=baseLightColor();
+  const g=activeEvents.golden; if(g) c=mixc(c,[255,205,120],0.55*eventFade(g));
+  const st=activeEvents.storm; if(st) c=mixc(c,[130,148,180],0.5*eventFade(st));
+  if(weather==='cloudy') c=mixc(c,[185,198,215],0.3); else if(weather==='rain') c=mixc(c,[150,165,190],0.45);
+  return c;
+}
+function drawEventWorld(c,t){
+  const rb=activeEvents.rainbow;
+  if(rb){ const f=eventFade(rb), cols=['#ff4d4d','#ff9f43','#ffd23f','#6fd66f','#4dabf7','#5c7cfa','#b266ff'];
+    c.save(); c.globalAlpha=.6*f; c.lineWidth=13;
+    for(let i=0;i<7;i++){ c.strokeStyle=cols[i]; c.beginPath(); c.ellipse(0,CY+120,470-i*12.5,300-i*8,0,Math.PI,Math.PI*2); c.stroke(); }
+    c.globalAlpha=f; for(let i=0;i<14;i++){ const a=t*1.6+i*1.7, x=Math.cos(i*2.3)*380+Math.sin(a)*10, y=CY-60-Math.abs(Math.sin(i*1.3))*210; c.fillStyle=`rgba(255,255,255,${.4+.5*Math.sin(a)})`; c.beginPath(); c.arc(x,y,2.6,0,7); c.fill(); }
+    c.restore(); }
+  const u=activeEvents.ufo;
+  if(u){ const p=u.t/EVENTS.ufo.dur, x=lerp(-760,760,p), y=CY-230+Math.sin(p*14)*26;
+    c.save(); c.translate(x,y);
+    if(p>.38&&p<.62){ const g=c.createLinearGradient(0,0,0,250); g.addColorStop(0,'rgba(255,245,160,.55)'); g.addColorStop(1,'rgba(255,245,160,0)'); c.fillStyle=g; c.beginPath(); c.moveTo(-14,8); c.lineTo(14,8); c.lineTo(60,250); c.lineTo(-60,250); c.closePath(); c.fill(); }
+    c.fillStyle='rgba(0,40,60,.18)'; c.beginPath(); c.ellipse(0,270,40,10,0,0,7); c.fill();
+    c.fillStyle='#aee8ff'; c.beginPath(); c.ellipse(0,-6,16,13,0,Math.PI,0); c.fill();
+    c.fillStyle='#b9c4cc'; c.beginPath(); c.ellipse(0,2,40,12,0,0,7); c.fill(); c.fillStyle='#8d9aa4'; c.beginPath(); c.ellipse(0,6,36,8,0,0,Math.PI); c.fill();
+    for(let i=0;i<5;i++){ c.fillStyle=Math.sin(t*8+i)>0?'#ffd23f':'#ff6b6b'; c.beginPath(); c.arc(-24+i*12,3+Math.abs(i-2)*1.2,2.4,0,7); c.fill(); }
+    c.restore(); }
+}
+function drawEventScreen(c,t){
+  const st=activeEvents.storm, rainOn = st || weather==='rain';
+  if(rainOn){ const f=st?eventFade(st):1, n=st?160:90; c.save(); c.strokeStyle=`rgba(210,230,255,${(st?.45:.3)*f})`; c.lineWidth=1.3; c.beginPath();
+    for(let i=0;i<n;i++){ const x=((i*97.3+t*(st?520:260))%(W+160))-60, y=((i*53.7+t*(st?950:700))%(H+40))-20; c.moveTo(x,y); c.lineTo(x-(st?14:6),y+(st?26:16)); } c.stroke(); c.restore(); }
+  if(flashA>0){ c.fillStyle=`rgba(255,255,255,${flashA*.55})`; c.fillRect(0,0,W,H); }
+  if(activeEvents.coin_rain){ for(const k of coinRain){ c.save(); c.translate(k.x,k.y); c.scale(Math.cos(k.r),1); c.fillStyle='#ffd34d'; c.strokeStyle='#c98300'; c.lineWidth=1.5; c.beginPath(); c.arc(0,0,k.s,0,7); c.fill(); c.stroke(); c.restore(); } }
+}
+
+/* =====================================================================
+   13. STAFF / MODERATOR PANEL  --  LOCAL PROTOTYPE, NOT SECURE
+   Everything below runs in the player's own browser. Roles, permissions,
+   logs, announcements and events are stored in localStorage on THIS device
+   only. Anyone can open DevTools and change them. See AdminBackend for the
+   places where real server calls must replace the local code.
+   Set STAFF_PROTOTYPE_ENABLED = false before a public release to hide it.
+   ===================================================================== */
+const STAFF_PROTOTYPE_ENABLED = true;
+const OWNER_NAME = 'IslandKing';                 // fixed owner identity (must be verified server-side in production)
+const STAFF_KEY  = 'islandlife.staff.v1';        // prototype staff data, separate from the island save
+const ANN_SEEN_KEY = 'islandlife.annSeen.v1';
+const PERMS = {players:'View players',events:'Live events',world:'World controls',rewards:'Rewards',announce:'Announcements',logs:'View logs'};
+const DEFAULT_MOD_PERMS = ['players','events','logs'];
+const staffData = {mods:{},log:[],announcements:[]};   // mods keyed by lower-case username
+const session = {name:null,role:'PLAYER'};
+let staffOpen=false, staffTab='players', sconf=null, sMsg='';
+function loadStaff(){
+  try{
+    const d=JSON.parse(localStorage.getItem(STAFF_KEY)||'null'); if(!d||typeof d!=='object') return;
+    if(d.mods&&typeof d.mods==='object') for(const k in d.mods){ const m=d.mods[k]; if(m&&typeof m.name==='string'&&validName(m.name)&&m.name.toLowerCase()!==OWNER_NAME.toLowerCase()) staffData.mods[m.name.toLowerCase()]={name:m.name,perms:(Array.isArray(m.perms)?m.perms:[]).filter(x=>PERMS[x])}; }
+    if(Array.isArray(d.log)) staffData.log=d.log.filter(l=>l&&typeof l.text==='string').slice(-200);
+    if(Array.isArray(d.announcements)) staffData.announcements=d.announcements.filter(a=>a&&typeof a.text==='string'&&typeof a.id==='number').slice(-20);
+  }catch(e){}
+}
+function saveStaff(){ try{ localStorage.setItem(STAFF_KEY,JSON.stringify(staffData)); }catch(e){} }
+const validName = n => /^[A-Za-z0-9_]{3,16}$/.test(n);
+const isOwnerName = n => n.toLowerCase()===OWNER_NAME.toLowerCase();
+const roleOf = n => isOwnerName(n) ? 'OWNER' : (staffData.mods[n.toLowerCase()] ? 'MODERATOR' : 'PLAYER');
+const isOwner = () => session.role==='OWNER';
+function can(perm){ if(session.role==='OWNER') return true; if(session.role==='MODERATOR'){ const m=staffData.mods[session.name.toLowerCase()]; return !!(m&&m.perms.includes(perm)); } return false; }
+function logAction(text){ staffData.log.push({t:Date.now(),by:session.name||'?',role:session.role,text}); if(staffData.log.length>200) staffData.log.shift(); saveStaff(); }
+
+// Every admin action goes through perform(). In production this becomes a server call (see notes) and the
+// server, not the browser, decides whether the authenticated user may do it.
+const ACTION_PERM = {event_start:'events',event_end:'events',world_time:'world',world_weather:'world',world_freeze:'world',reward:'rewards',ann_create:'announce',ann_delete:'announce',mod_add:'OWNER',mod_remove:'OWNER',mod_perm:'OWNER'};
+const AdminBackend = {
+  mode:'local-prototype',
+  // TODO(server): replace with real sign-in (e.g. OAuth/Firebase Auth/Supabase Auth); server returns the verified role.
+  login(name){ if(!validName(name)) return {ok:false,msg:'Use 3-16 letters, numbers or _'}; session.name = isOwnerName(name)?OWNER_NAME:name; session.role=roleOf(name); logAction('Signed in (local prototype)'); return {ok:true}; },
+  logout(){ logAction('Signed out'); session.name=null; session.role='PLAYER'; },
+  // TODO(server): POST /admin/action {action,payload}; server checks auth + role + permission, writes the audit log.
+  perform(action,p){
+    if(!session.name) return {ok:false,msg:'Not signed in'};
+    const need=ACTION_PERM[action]; if(!need) return {ok:false,msg:'Unknown action'};
+    const allowed = need==='OWNER' ? isOwner() : can(need);
+    if(!allowed){ logAction(`DENIED ${action}`); return {ok:false,msg:'Permission denied'}; }
+    switch(action){
+      case 'event_start': if(!startEvent(p.id)) return {ok:false,msg:'Unknown event'}; logAction(`Started event: ${EVENTS[p.id].name}`); break;
+      case 'event_end': if(!endEvent(p.id)) return {ok:false,msg:'Event not active'}; logAction(`Ended event: ${EVENTS[p.id].name}`); break;
+      case 'world_time': { const v={dawn:.27,noon:.5,dusk:.74,night:.96}[p.v]; if(v==null) return {ok:false,msg:'Bad value'}; S.dayT=v; logAction(`Set time of day: ${p.v}`); break; }
+      case 'world_weather': if(!['clear','cloudy','rain'].includes(p.v)) return {ok:false,msg:'Bad value'}; weather=p.v; logAction(`Set weather: ${p.v}`); break;
+      case 'world_freeze': S.settings.cycle=!S.settings.cycle; save(false); logAction(S.settings.cycle?'Resumed day/night cycle':'Froze day/night cycle'); break;
+      case 'reward': {
+        if(p.kind==='coins'){ const n=p.n===500?500:2500; S.coins+=n; toast(`EVENT REWARD: +${fmt(n)} coins (staff prototype)`,'ok'); logAction(`Event reward: +${n} coins (this device)`); }
+        else if(p.kind==='rep'){ addRep(25); toast('EVENT REWARD: +25 reputation (staff prototype)','ok'); logAction('Event reward: +25 reputation (this device)'); }
+        else if(p.kind==='visitors'){ const n=Math.max(0,Math.min(10,maxVisitors()-tourists.length)); for(let i=0;i<n;i++) spawnTourist(); toast(`EVENT REWARD: ${n} bonus visitors arrive`,'ok'); logAction(`Event reward: ${n} bonus visitors (this device)`); }
+        else return {ok:false,msg:'Unknown reward'}; save(false); break; }
+      case 'ann_create': { const text=String(p.text||'').trim().slice(0,140); if(text.length<3) return {ok:false,msg:'Write at least 3 characters'};
+        staffData.announcements.push({id:Date.now(),text,by:session.name,t:Date.now()}); if(staffData.announcements.length>20) staffData.announcements.shift(); logAction('Published announcement (local only)'); showAnnouncementBanner(); break; }
+      case 'ann_delete': staffData.announcements=staffData.announcements.filter(a=>a.id!==p.id); logAction('Deleted announcement'); showAnnouncementBanner(); break;
+      case 'mod_add': { const n=String(p.name||'').trim(); if(!validName(n)) return {ok:false,msg:'Use 3-16 letters, numbers or _'}; if(isOwnerName(n)) return {ok:false,msg:'The owner is always the owner'}; if(staffData.mods[n.toLowerCase()]) return {ok:false,msg:'Already a moderator'};
+        staffData.mods[n.toLowerCase()]={name:n,perms:DEFAULT_MOD_PERMS.slice()}; logAction(`Added moderator ${n}`); break; }
+      case 'mod_remove': { const m=staffData.mods[String(p.name).toLowerCase()]; if(!m) return {ok:false,msg:'Not a moderator'}; delete staffData.mods[m.name.toLowerCase()]; logAction(`Removed moderator ${m.name}`); break; }
+      case 'mod_perm': { const m=staffData.mods[String(p.name).toLowerCase()]; if(!m||!PERMS[p.perm]) return {ok:false,msg:'Invalid'}; const i=m.perms.indexOf(p.perm); if(i>=0) m.perms.splice(i,1); else m.perms.push(p.perm); logAction(`${i>=0?'Revoked':'Granted'} "${PERMS[p.perm]}" ${i>=0?'from':'to'} ${m.name}`); break; }
+    }
+    saveStaff(); return {ok:true};
+  }
+};
+const STAFF_TABS = [['players','Players','players'],['events','Events','events'],['world','World','world'],['rewards','Rewards','rewards'],['announce','News','announce'],['staff','Staff','OWNER'],['logs','Logs','logs']];
+const tabAllowed = perm => perm==='OWNER' ? isOwner() : can(perm);
+function openStaff(){
+  if(!STAFF_PROTOTYPE_ENABLED) return;
+  staffOpen=true; sconf=null; sMsg=''; const f=STAFF_TABS.find(t=>tabAllowed(t[2])); staffTab=f?f[0]:'players';
+  $('staff').classList.remove('hidden'); renderStaff();
+}
+function closeStaff(){ staffOpen=false; sconf=null; $('staff').classList.add('hidden'); }
+function staffHead(){
+  return `<div class="sp-h"><h2>Island Staff Panel</h2><span class="role ${session.role}">${session.role}</span><button class="x" data-a="close" aria-label="Close staff panel">&times;</button></div>
+  <div class="proto">LOCAL PROTOTYPE &mdash; not secure. Roles and actions live in this browser only and affect only this device. Real owner/mod powers need a server.</div>`;
+}
+function renderStaff(){
+  let h=`<div class="sp">${staffHead()}`;
+  if(!session.name){
+    h+=`<div class="sp-b"><h3>Staff sign-in</h3><p class="help">Role right now: <b>PLAYER</b>. Enter your username. Only the owner (${OWNER_NAME}) and moderators added by the owner get staff tools.</p>
+      <input type="text" id="sUser" maxlength="16" placeholder="Username" autocomplete="off" autocapitalize="off"><div style="height:10px"></div>
+      <button class="btn green" style="width:100%;padding:11px" data-a="login">Sign in</button>${sMsg?`<p class="help" style="color:#c0392b;margin-top:8px">${esc(sMsg)}</p>`:''}</div></div>`;
+  } else if(session.role==='PLAYER'){
+    h+=`<div class="sp-b"><h3>Signed in as ${esc(session.name)}</h3><p class="help">Role: <b>PLAYER</b>. This username is not on the staff list, so staff controls are locked.</p><button class="btn gray" style="width:100%;padding:11px" data-a="logout">Sign out</button></div></div>`;
+  } else {
+    h+=`<div class="stabs">${STAFF_TABS.filter(t=>tabAllowed(t[2])).map(t=>`<button class="stab ${staffTab===t[0]?'on':''}" data-a="tab" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
+      <div class="sp-b"><div class="srow" style="padding-top:0"><span>Signed in as <b>${esc(session.name)}</b></span><button class="btn gray sm" data-a="logout">Sign out</button></div>${staffBody()}</div>`;
+    if(sconf) h+=`<div class="sconf"><div><h3 style="margin:0 0 6px">Please confirm</h3><div class="help">${esc(sconf.text)}</div><div class="stack"><button class="btn gray" data-a="confno">Cancel</button><button class="btn" data-a="confok">Confirm</button></div></div></div>`;
+    h+='</div>';
+  }
+  $('staff').innerHTML=h;
+  const u=$('sUser'); if(u){ u.focus(); u.onkeydown=e=>{ if(e.key==='Enter') staffAct('login',{}); }; }
+}
+function staffBody(){
+  if(!tabAllowed((STAFF_TABS.find(t=>t[0]===staffTab)||[])[2])) return '<p class="help">You do not have permission for this section.</p>';
+  const t=staffTab;
+  if(t==='players'){
+    const st=S.stats;
+    return `<h3>Players</h3><div class="srow"><span>This device (you)<small>Level ${S.level} &middot; ${fmt(S.rep)} rep &middot; ${fmt(S.coins)} coins &middot; ${tourists.length} visitors &middot; ${Math.floor(st.playSec/60)} min played</small></span></div>
+      <p class="help" style="margin:10px 0">Warn, Kick and Ban need real player accounts and sessions on a server. This static game has none, so those controls are disabled.</p>
+      <div class="srow"><span>Warn player</span><button class="btn sm gray" disabled>Needs server</button></div>
+      <div class="srow"><span>Kick player</span><button class="btn sm gray" disabled>Needs server</button></div>
+      <div class="srow"><span>Ban player</span><button class="btn sm gray" disabled>Needs server</button></div>`;
+  }
+  if(t==='events'){
+    return `<h3>Live events <small style="color:var(--ink2)">(this device only)</small></h3>`+Object.keys(EVENTS).map(id=>{ const d=EVENTS[id], on=activeEvents[id];
+      return `<div class="srow ${on?'ev-on':''}"><span>${d.name}${on?` &middot; <b style="color:#1c7a3d">ACTIVE ${Math.ceil(on.left)}s</b>`:''}<small>${d.desc} (${d.dur}s)</small></span>
+        <button class="btn sm ${on?'gray':'green'}" data-a="${on?'evend':'evstart'}" data-id="${id}">${on?'End':'Start'}</button></div>`; }).join('');
+  }
+  if(t==='world'){
+    return `<h3>World controls</h3><div class="srow"><span>Time of day</span></div><div class="pchips" style="margin-bottom:8px">${['dawn','noon','dusk','night'].map(v=>`<button class="btn sm gold" data-a="wtime" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join(' ')}</div>
+      <div class="srow"><span>Weather <small>Now: ${weather}</small></span></div><div class="pchips" style="margin-bottom:8px">${['clear','cloudy','rain'].map(v=>`<button class="btn sm ${weather===v?'green':'gold'}" data-a="wweather" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join(' ')}</div>
+      <div class="srow"><span>Day/night cycle<small>${S.settings.cycle?'Running':'Frozen'}</small></span><button class="btn sm gray" data-a="wfreeze">${S.settings.cycle?'Freeze':'Resume'}</button></div>`;
+  }
+  if(t==='rewards'){
+    return `<h3>Event rewards</h3><p class="help">Labeled EVENT REWARD. Applies to this device's island only.</p>
+      <div class="srow"><span>+500 coins</span><button class="btn sm green" data-a="reward" data-kind="coins" data-n="500">Give</button></div>
+      <div class="srow"><span>+2,500 coins</span><button class="btn sm green" data-a="reward" data-kind="coins" data-n="2500">Give</button></div>
+      <div class="srow"><span>+25 reputation</span><button class="btn sm green" data-a="reward" data-kind="rep">Give</button></div>
+      <div class="srow"><span>Visitor boost<small>Up to 10 bonus tourists</small></span><button class="btn sm green" data-a="reward" data-kind="visitors">Give</button></div>`;
+  }
+  if(t==='announce'){
+    return `<h3>Announcements</h3><p class="help">Shown as a banner on this device only. Other players will not see it until a server exists.</p>
+      <textarea id="sAnn" maxlength="140" placeholder="Write an announcement (max 140 characters)"></textarea><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="annpub">Publish (local)</button>
+      <div style="margin-top:10px">${staffData.announcements.slice().reverse().map(a=>`<div class="srow"><span>${esc(a.text)}<small>${esc(a.by)} &middot; ${fmtTime(a.t)}</small></span><button class="btn sm gray" data-a="anndel" data-id="${a.id}">Delete</button></div>`).join('')||'<p class="help">No announcements yet.</p>'}</div>`;
+  }
+  if(t==='staff'){
+    const mods=Object.values(staffData.mods);
+    return `<h3>Staff management <small style="color:var(--ink2)">(owner only)</small></h3>
+      <div class="srow"><span>${OWNER_NAME}<small>Owner &middot; fixed, cannot be changed or removed</small></span><span class="role OWNER">OWNER</span></div>
+      ${mods.map(m=>`<div style="padding:8px 0;border-bottom:1px solid #e3eff1"><div class="srow" style="border:0;padding:0"><span>${esc(m.name)}<small>Moderator</small></span><button class="btn sm gray" data-a="modrm" data-name="${esc(m.name)}">Remove</button></div>
+        <div class="pchips">${Object.keys(PERMS).map(k=>`<button class="pchip ${m.perms.includes(k)?'on':''}" data-a="modperm" data-name="${esc(m.name)}" data-perm="${k}">${PERMS[k]}</button>`).join('')}</div></div>`).join('')||'<p class="help">No moderators yet.</p>'}
+      <h3 style="margin-top:14px">Add moderator</h3><input type="text" id="sMod" maxlength="16" placeholder="Username (3-16 letters/numbers/_)" autocomplete="off" autocapitalize="off"><div style="height:8px"></div><button class="btn green" style="width:100%" data-a="modadd">Add moderator</button>
+      <p class="help" style="margin-top:8px">New moderators get limited permissions (players, events, logs). Moderators can never manage staff.</p>`;
+  }
+  if(t==='logs'){
+    return `<h3>Admin logs</h3>`+(staffData.log.slice().reverse().slice(0,100).map(l=>`<div class="logrow"><b>${esc(l.text)}</b><br><span>${esc(l.by)} (${esc(l.role)}) &middot; ${fmtTime(l.t)}</span></div>`).join('')||'<p class="help">No actions logged yet.</p>');
+  }
+  return '';
+}
+function staffRun(action,payload,okMsg){
+  const r=AdminBackend.perform(action,payload);
+  toast(r.ok?(okMsg||'Done'):r.msg, r.ok?'ok':'err'); renderStaff();
+}
+function staffAsk(text,fn){ sconf={text,fn}; renderStaff(); }
+function staffAct(a,d){
+  switch(a){
+    case 'close': closeStaff(); return;
+    case 'tab': staffTab=d.tab; renderStaff(); return;
+    case 'login': { const v=($('sUser')&&$('sUser').value||'').trim(); const r=AdminBackend.login(v); sMsg=r.ok?'':r.msg; if(r.ok){ const f=STAFF_TABS.find(t=>tabAllowed(t[2])); staffTab=f?f[0]:'players'; } renderStaff(); return; }
+    case 'logout': AdminBackend.logout(); renderStaff(); return;
+    case 'confno': sconf=null; renderStaff(); return;
+    case 'confok': { const f=sconf&&sconf.fn; sconf=null; if(f) f(); else renderStaff(); return; }
+    case 'evstart': staffAsk(`Start "${EVENTS[d.id].name}" for ${EVENTS[d.id].dur}s? It affects only this device.`,()=>staffRun('event_start',{id:d.id},'Event started')); return;
+    case 'evend': staffAsk(`End "${EVENTS[d.id].name}" now?`,()=>staffRun('event_end',{id:d.id},'Event ended')); return;
+    case 'wtime': staffAsk(`Set time of day to ${d.v}?`,()=>staffRun('world_time',{v:d.v},'Time changed')); return;
+    case 'wweather': staffRun('world_weather',{v:d.v},'Weather changed'); return;
+    case 'wfreeze': staffRun('world_freeze',{},'Day/night cycle toggled'); return;
+    case 'reward': staffAsk('Issue this EVENT REWARD to this device\'s island?',()=>staffRun('reward',{kind:d.kind,n:+d.n},'Reward issued')); return;
+    case 'annpub': { const t=($('sAnn')&&$('sAnn').value)||''; staffAsk('Publish this announcement (local to this device)?',()=>staffRun('ann_create',{text:t},'Announcement published')); return; }
+    case 'anndel': staffAsk('Delete this announcement?',()=>staffRun('ann_delete',{id:+d.id},'Deleted')); return;
+    case 'modadd': { const n=($('sMod')&&$('sMod').value||'').trim(); staffAsk(`Add "${n}" as a moderator?`,()=>staffRun('mod_add',{name:n},'Moderator added')); return; }
+    case 'modrm': staffAsk(`Remove moderator "${d.name}"?`,()=>staffRun('mod_remove',{name:d.name},'Moderator removed')); return;
+    case 'modperm': staffAsk(`Change "${PERMS[d.perm]}" permission for ${d.name}?`,()=>staffRun('mod_perm',{name:d.name,perm:d.perm},'Permission updated')); return;
+  }
+}
+$('staff').addEventListener('click',e=>{
+  if(e.target===$('staff')&&!sconf){ closeStaff(); return; }
+  const t=e.target.closest('[data-a]'); if(!t||t.disabled) return; staffAct(t.dataset.a,t.dataset);
+});
+// ---- announcement banner (local) ----
+function annSeen(){ try{ return JSON.parse(localStorage.getItem(ANN_SEEN_KEY)||'[]'); }catch(e){ return []; } }
+let annDismissed=[];
+function showAnnouncementBanner(){
+  const seen=annSeen().concat(annDismissed), a=staffData.announcements.slice().reverse().find(x=>!seen.includes(x.id)), b=$('annBanner');
+  if(!a){ b.classList.add('hidden'); return; }
+  b.innerHTML=`${esc(a.text)}<button aria-label="Dismiss" id="annX">&times;</button>`; b.classList.remove('hidden');
+  $('annX').onclick=()=>{ annDismissed.push(a.id); try{ localStorage.setItem(ANN_SEEN_KEY,JSON.stringify(annSeen().concat([a.id]).slice(-50))); }catch(e){} showAnnouncementBanner(); };
+}
 // ---- toolbar buttons ----
 $('btnMenu').addEventListener('click',()=>{ ensureAudio(); openMenu(); });
 $('btnSave').addEventListener('click',()=>{ ensureAudio(); save(true); sfx.tick(); });
@@ -1782,13 +2138,14 @@ function boot(){
   happy=happyTarget=computeHappiness(); dispCoins=S.coins;
   daySun=Math.sin((S.dayT-0.25)*Math.PI*2); nightAmt=clamp((0.15-daySun)/0.4,0,1);
   resize(); homeCam();
+  loadStaff(); maybeShowUpdate(); showAnnouncementBanner();
   if(loaded){ const away=(Date.now()-S.lastSave)/1000; applyOffline(away,true); }
   else { toast('Welcome to Island Life! Tap Build to place your free Beach Hut.',''); }
   requestAnimationFrame(t=>{ lastT=t; frame(t); });
 }
 boot();
 // tiny debug hook for testing
-window.__island = {secs,unlockSection:(i)=>unlockSection(i),claimQuest:(i)=>claimQuest(i),openQuests:()=>openQuests(),QUESTS,get S(){return S;},tourists,cam,startPlace,confirmPlace,get ghost(){return ghost;},setGhostFromTile,save,renderSheet,selectObj,update,N,land,DEFS};
+window.__island = {startEvent,endEvent,activeEvents,AdminBackend,session,staffData,openStaff,closeStaff,openUpdatePanel,GAME_VERSION,get weather(){return weather},secs,unlockSection:(i)=>unlockSection(i),claimQuest:(i)=>claimQuest(i),openQuests:()=>openQuests(),QUESTS,get S(){return S;},tourists,cam,startPlace,confirmPlace,get ghost(){return ghost;},setGhostFromTile,save,renderSheet,selectObj,update,N,land,DEFS};
 })();
 </script>
 </body>
